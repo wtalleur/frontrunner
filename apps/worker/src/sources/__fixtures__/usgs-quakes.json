@@ -1,0 +1,29 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "id": "ok2026abcd",
+      "type": "Feature",
+      "geometry": { "type": "Point", "coordinates": [-97.5, 35.9, 5.2] },
+      "properties": {
+        "mag": 4.6,
+        "place": "5 km N of Guthrie, Oklahoma",
+        "time": 1778270400000,
+        "url": "https://earthquake.usgs.gov/earthquakes/eventpage/ok2026abcd",
+        "title": "M 4.6 - 5 km N of Guthrie, Oklahoma"
+      }
+    },
+    {
+      "id": "ci2026small",
+      "type": "Feature",
+      "geometry": { "type": "Point", "coordinates": [-117.2, 34.1, 8.0] },
+      "properties": {
+        "mag": 2.7,
+        "place": "Somewhere, CA",
+        "time": 1778270400000,
+        "url": "https://earthquake.usgs.gov/earthquakes/eventpage/ci2026small",
+        "title": "M 2.7 - Somewhere, CA"
+      }
+    }
+  ]
+}

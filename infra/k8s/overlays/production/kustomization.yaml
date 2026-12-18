@@ -1,0 +1,53 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: frontrunner-production
+resources:
+  - namespace.yaml
+  - ../../base
+labels:
+  - pairs:
+      app.kubernetes.io/environment: production
+    includeSelectors: false
+# The deploy workflow pins each image to the commit SHA with `kustomize edit set image`.
+# PROJECT_ID is replaced with the GCP project when manifests are rendered.
+images:
+  - name: frontrunner-api
+    newName: us-central1-docker.pkg.dev/PROJECT_ID/frontrunner/api
+    newTag: latest
+  - name: frontrunner-worker
+    newName: us-central1-docker.pkg.dev/PROJECT_ID/frontrunner/worker
+    newTag: latest
+  - name: frontrunner-web
+    newName: us-central1-docker.pkg.dev/PROJECT_ID/frontrunner/web
+    newTag: latest
+patches:
+  - target: { kind: Ingress, name: frontrunner }
+    patch: |-
+      - op: replace
+        path: /spec/rules/0/host
+        value: getfrontrunner.ai
+      - op: replace
+        path: /metadata/annotations/kubernetes.io~1ingress.global-static-ip-name
+        value: frontrunner-production-ip
+      - op: add
+        path: /spec/rules/-
+        value:
+          host: www.getfrontrunner.ai
+          http:
+            paths:
+              - path: /api
+                pathType: Prefix
+                backend: { service: { name: api, port: { name: http } } }
+              - path: /
+                pathType: Prefix
+                backend: { service: { name: web, port: { name: http } } }
+  - target: { kind: ManagedCertificate, name: frontrunner-cert }
+    patch: |-
+      - op: replace
+        path: /spec/domains
+        value: [getfrontrunner.ai, www.getfrontrunner.ai]
+  - target: { kind: Deployment, name: web }
+    patch: |-
+      - op: replace
+        path: /spec/replicas
+        value: 2

@@ -1,0 +1,32 @@
+{
+  "name": "@frontrunner/worker",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Temporal worker: source ingestion and other durable workflows.",
+  "files": [
+    "dist"
+  ],
+  "main": "dist/worker.js",
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "dev": "tsc -p tsconfig.build.json && node --watch dist/worker.js",
+    "start": "node dist/worker.js",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "lint": "eslint src",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@frontrunner/db": "workspace:*",
+    "@frontrunner/shared": "workspace:*",
+    "@temporalio/activity": "^1.28.0",
+    "@temporalio/client": "^1.28.0",
+    "@temporalio/common": "^1.28.0",
+    "@temporalio/worker": "^1.28.0",
+    "@temporalio/workflow": "^1.28.0",
+    "drizzle-orm": "^0.45.4",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "vitest": "^5.1.2"
+  }
+}

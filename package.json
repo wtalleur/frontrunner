@@ -1,0 +1,33 @@
+{
+  "name": "frontrunner",
+  "private": true,
+  "description": "Frontrunner AI: signal-based lead generation for businesses that sell to households.",
+  "packageManager": "pnpm@10.28.0",
+  "engines": {
+    "node": ">=22.12"
+  },
+  "scripts": {
+    "build": "turbo run build",
+    "dev": "turbo run dev --parallel",
+    "lint": "turbo run lint",
+    "typecheck": "turbo run typecheck",
+    "test": "turbo run test",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "db:generate": "pnpm --filter @frontrunner/db run generate",
+    "db:migrate": "pnpm --filter @frontrunner/db run migrate",
+    "db:seed": "pnpm --filter @frontrunner/db run seed",
+    "infra:up": "docker compose -f infra/docker/docker-compose.yml up -d",
+    "infra:down": "docker compose -f infra/docker/docker-compose.yml down"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.0",
+    "@types/node": "^24.0.0",
+    "eslint": "^10.17.0",
+    "globals": "^16.0.0",
+    "prettier": "^3.10.3",
+    "turbo": "^2.11.17",
+    "typescript": "^5.9.0",
+    "typescript-eslint": "^8.76.0"
+  }
+}
