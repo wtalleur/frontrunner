@@ -13,3 +13,4 @@ coverage
 *.tfvars
 !*.tfvars.example
 *.tsbuildinfo
+dump.rdb
