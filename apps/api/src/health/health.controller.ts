@@ -1,5 +1,4 @@
 import { Controller, Get, HttpException, HttpStatus, Inject } from "@nestjs/common";
-import { sql } from "drizzle-orm";
 import type Redis from "ioredis";
 import type { DbHandle } from "@frontrunner/db";
 import { DB_HANDLE } from "../database/database.module";
@@ -22,7 +21,7 @@ export class HealthController {
   @Get("readyz")
   async ready() {
     const checks = await Promise.allSettled([
-      this.handle.db.execute(sql`select 1`),
+      this.handle.prisma.$queryRaw`SELECT 1`,
       this.redis.ping(),
     ]);
     const result = {

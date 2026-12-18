@@ -14,8 +14,8 @@
     "test": "turbo run test",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "db:generate": "pnpm --filter @frontrunner/db run generate",
     "db:migrate": "pnpm --filter @frontrunner/db run migrate",
+    "db:migration:new": "pnpm --filter @frontrunner/db run migration:new",
     "db:seed": "pnpm --filter @frontrunner/db run seed",
     "infra:up": "docker compose -f infra/docker/docker-compose.yml up -d",
     "infra:down": "docker compose -f infra/docker/docker-compose.yml down"

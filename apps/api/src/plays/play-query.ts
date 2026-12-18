@@ -1,4 +1,4 @@
-import { sql, type SQL } from "drizzle-orm";
+import { Prisma } from "@frontrunner/db";
 import type { FitFilter, ParcelFieldKey, PlayArea, PlayDefinition } from "@frontrunner/shared";
 
 /**
@@ -6,49 +6,49 @@ import type { FitFilter, ParcelFieldKey, PlayArea, PlayDefinition } from "@front
  * the shared allow-list and every value is bound as a parameter, so user input never
  * reaches the SQL text. Parcels with an unknown value for a filtered field do not match.
  */
-const FIELD_SQL: Record<ParcelFieldKey, SQL> = {
-  yearBuilt: sql`p.year_built`,
-  lotSizeSqft: sql`p.lot_size_sqft`,
-  livingAreaSqft: sql`p.living_area_sqft`,
-  ownerOccupied: sql`p.owner_occupied`,
-  daysSinceSale: sql`(current_date - p.last_sale_date)`,
-  roofAgeYears: sql`(extract(year from now())::int - p.roof_year)`,
-  yearsSinceHvacPermit: sql`(extract(year from now())::int - coalesce(p.last_hvac_permit_year, p.year_built))`,
-  solarSunHoursPerYear: sql`(p.features->>'solarSunHoursPerYear')::numeric`,
-  roofAzimuthDeg: sql`(p.features->>'roofAzimuthDeg')::numeric`,
-  electricRateCentsKwh: sql`(p.features->>'electricRateCentsKwh')::numeric`,
-  hasSolar: sql`(p.features->>'hasSolar')::boolean`,
-  hasPool: sql`(p.features->>'hasPool')::boolean`,
-  treeCanopyPct: sql`(p.features->>'treeCanopyPct')::numeric`,
+const FIELD_SQL: Record<ParcelFieldKey, Prisma.Sql> = {
+  yearBuilt: Prisma.sql`p.year_built`,
+  lotSizeSqft: Prisma.sql`p.lot_size_sqft`,
+  livingAreaSqft: Prisma.sql`p.living_area_sqft`,
+  ownerOccupied: Prisma.sql`p.owner_occupied`,
+  daysSinceSale: Prisma.sql`(current_date - p.last_sale_date)`,
+  roofAgeYears: Prisma.sql`(extract(year from now())::int - p.roof_year)`,
+  yearsSinceHvacPermit: Prisma.sql`(extract(year from now())::int - coalesce(p.last_hvac_permit_year, p.year_built))`,
+  solarSunHoursPerYear: Prisma.sql`(p.features->>'solarSunHoursPerYear')::numeric`,
+  roofAzimuthDeg: Prisma.sql`(p.features->>'roofAzimuthDeg')::numeric`,
+  electricRateCentsKwh: Prisma.sql`(p.features->>'electricRateCentsKwh')::numeric`,
+  hasSolar: Prisma.sql`(p.features->>'hasSolar')::boolean`,
+  hasPool: Prisma.sql`(p.features->>'hasPool')::boolean`,
+  treeCanopyPct: Prisma.sql`(p.features->>'treeCanopyPct')::numeric`,
 };
 
-export function areaCondition(area: PlayArea): SQL {
+export function areaCondition(area: PlayArea): Prisma.Sql {
   if (area.type === "bbox") {
     const [w, s, e, n] = area.bbox;
-    return sql`ST_Intersects(p.location, ST_MakeEnvelope(${w}, ${s}, ${e}, ${n}, 4326))`;
+    return Prisma.sql`ST_Intersects(p.location, ST_MakeEnvelope(${w}, ${s}, ${e}, ${n}, 4326))`;
   }
-  return sql`p.zip IN ${area.zips}`;
+  return Prisma.sql`p.zip IN (${Prisma.join(area.zips)})`;
 }
 
-export function fitCondition(filter: FitFilter): SQL {
+export function fitCondition(filter: FitFilter): Prisma.Sql {
   const col = FIELD_SQL[filter.field];
   switch (filter.op) {
     case "gte":
-      return sql`${col} >= ${filter.value}`;
+      return Prisma.sql`${col} >= ${filter.value}`;
     case "lte":
-      return sql`${col} <= ${filter.value}`;
+      return Prisma.sql`${col} <= ${filter.value}`;
     case "between":
-      return sql`${col} BETWEEN ${filter.value[0]} AND ${filter.value[1]}`;
+      return Prisma.sql`${col} BETWEEN ${filter.value[0]} AND ${filter.value[1]}`;
     case "eq":
-      return sql`${col} = ${filter.value}`;
+      return Prisma.sql`${col} = ${filter.value}`;
   }
 }
 
-function eventMatch(signal: string, withinDays: number, minSeverity: number): SQL {
-  return sql`(e.signal = ${signal} AND e.occurred_at >= now() - make_interval(days => ${withinDays}) AND e.severity >= ${minSeverity})`;
+function eventMatch(signal: string, withinDays: number, minSeverity: number): Prisma.Sql {
+  return Prisma.sql`(e.signal = ${signal} AND e.occurred_at >= now() - make_interval(days => ${withinDays}) AND e.severity >= ${minSeverity})`;
 }
 
-export interface CandidateRow extends Record<string, unknown> {
+export interface CandidateRow {
   id: string;
   address_line: string | null;
   city: string | null;
@@ -62,36 +62,36 @@ export interface CandidateRow extends Record<string, unknown> {
 }
 
 /** Candidate households for a play, with the events that touched each one. */
-export function buildCandidateQuery(def: PlayDefinition, limit: number): SQL {
-  const where: SQL[] = [areaCondition(def.area), ...def.fit.map(fitCondition)];
+export function buildCandidateQuery(def: PlayDefinition, limit: number): Prisma.Sql {
+  const where: Prisma.Sql[] = [areaCondition(def.area), ...def.fit.map(fitCondition)];
 
   const eventsOf = def.events.length
-    ? sql.join(
+    ? Prisma.join(
         def.events.map((f) => eventMatch(f.signal, f.withinDays, f.minSeverity)),
-        sql` OR `,
+        " OR ",
       )
     : null;
 
   if (eventsOf) {
     where.push(
-      sql`EXISTS (SELECT 1 FROM signal_events e WHERE (${eventsOf}) AND ST_Intersects(e.footprint, p.location))`,
+      Prisma.sql`EXISTS (SELECT 1 FROM signal_events e WHERE (${eventsOf}) AND ST_Intersects(e.footprint, p.location))`,
     );
   }
 
   const eventsJson = eventsOf
-    ? sql`COALESCE((
+    ? Prisma.sql`COALESCE((
         SELECT json_agg(json_build_object('signal', e.signal, 'severity', e.severity, 'occurredAt', e.occurred_at))
         FROM signal_events e
         WHERE (${eventsOf}) AND ST_Intersects(e.footprint, p.location)
       ), '[]'::json)`
-    : sql`'[]'::json`;
+    : Prisma.sql`'[]'::json`;
 
-  return sql`
+  return Prisma.sql`
     SELECT p.id, p.address_line, p.city, p.state, p.zip, p.owner_name, p.year_built,
            ST_X(p.location) AS lng, ST_Y(p.location) AS lat,
            ${eventsJson} AS events
     FROM parcels p
-    WHERE ${sql.join(where, sql` AND `)}
+    WHERE ${Prisma.join(where, " AND ")}
     LIMIT ${limit}
   `;
 }

@@ -8,8 +8,8 @@ import { buildRegistry } from "./sources/registry";
 
 async function main() {
   const env = loadEnv();
-  const { db, close } = createDb(env.DATABASE_URL);
-  await ensureSignalSources(db);
+  const { prisma, close } = createDb(env.DATABASE_URL);
+  await ensureSignalSources(prisma);
 
   const tlsOptions = env.TEMPORAL_API_KEY ? { tls: true, apiKey: env.TEMPORAL_API_KEY } : {};
   const connection = await NativeConnection.connect({
@@ -32,7 +32,7 @@ async function main() {
     namespace: env.TEMPORAL_NAMESPACE,
     taskQueue: env.TEMPORAL_TASK_QUEUE,
     workflowsPath: require.resolve("./workflows"),
-    activities: createActivities(db, buildRegistry(env)),
+    activities: createActivities(prisma, buildRegistry(env)),
   });
 
   console.log(`Worker polling ${env.TEMPORAL_TASK_QUEUE} on ${env.TEMPORAL_ADDRESS}`);

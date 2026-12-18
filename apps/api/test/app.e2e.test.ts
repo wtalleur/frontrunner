@@ -6,6 +6,8 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { AppModule } from "../src/app.module";
 import { configureApp } from "../src/bootstrap";
 import { ENV } from "../src/config/config.module";
+import { DB_HANDLE } from "../src/database/database.module";
+import { ensureSignalSources, type DbHandle } from "@frontrunner/db";
 import type { Env } from "../src/config/env";
 
 // Runs against a real Postgres (migrated + seeded) and Redis, as in CI.
@@ -42,6 +44,25 @@ describe.skipIf(!enabled)("API (e2e)", () => {
       .expect(200);
     expect(res.body.households.length).toBeLessThanOrEqual(25);
     for (const h of res.body.households) expect(h.owner ?? "").not.toMatch(/Owner/);
+  });
+
+  it("scores households inside a fresh hail footprint", async () => {
+    const { prisma } = app.get<DbHandle>(DB_HANDLE);
+    await ensureSignalSources(prisma);
+    await prisma.$executeRaw`
+      INSERT INTO signal_events (source_key, source_record_id, signal, severity, headline, footprint, occurred_at)
+      VALUES ('nws_alerts', 'e2e-hail', 'hail', 0.8, 'E2E hail',
+              ST_MakeEnvelope(-96, 35.9, -95.7, 36.2, 4326), now() - interval '1 day')
+      ON CONFLICT (source_key, source_record_id, signal) DO UPDATE SET occurred_at = EXCLUDED.occurred_at`;
+
+    const res = await request(app.getHttpServer())
+      .post("/api/v1/plays/templates/storm-response/preview")
+      .send({ area: { type: "bbox", bbox: [-96.2, 35.8, -95.5, 36.3] } })
+      .expect(200);
+    expect(res.body.total).toBeGreaterThan(0);
+    const top = res.body.households[0];
+    expect(top.reasons[0]).toMatchObject({ signal: "hail", severity: 0.8 });
+    expect(top.score).toBeGreaterThan(40);
   });
 
   it("rejects plays that filter on fields outside the allow-list", async () => {

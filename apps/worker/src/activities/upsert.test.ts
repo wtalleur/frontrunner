@@ -1,5 +1,4 @@
 import { afterAll, describe, expect, it } from "vitest";
-import { sql } from "drizzle-orm";
 import { createDb, ensureSignalSources } from "@frontrunner/db";
 import nwsFixture from "../sources/__fixtures__/nws-alerts.json";
 import usgsFixture from "../sources/__fixtures__/usgs-quakes.json";
@@ -15,7 +14,7 @@ describe.skipIf(!url)("upsertEvents (Postgres)", () => {
   afterAll(() => handle?.close());
 
   it("stores polygons and buffered points, and is idempotent", async () => {
-    const { db } = handle!;
+    const { prisma: db } = handle!;
     await ensureSignalSources(db);
     const events = [
       ...parseNwsAlerts(nwsFixture as unknown as { features: NwsFeature[] }).events,
@@ -24,24 +23,21 @@ describe.skipIf(!url)("upsertEvents (Postgres)", () => {
     await upsertEvents(db, events);
     await upsertEvents(db, events);
 
-    const rows = await db.execute<{
-      source_record_id: string;
-      signal: string;
-      kind: string;
-      km2: number;
-    }>(sql`
+    const rows = await db.$queryRaw<
+      { source_record_id: string; signal: string; kind: string; km2: number }[]
+    >`
       SELECT source_record_id, signal, GeometryType(footprint) AS kind,
              ST_Area(footprint::geography) / 1e6 AS km2
       FROM signal_events
       WHERE source_record_id IN ('urn:oid:2.49.0.1.840.0.aaa', 'ok2026abcd')
-      ORDER BY source_record_id, signal`);
-    expect(rows.rows.map((r) => [r.source_record_id, r.signal, r.kind])).toEqual([
+      ORDER BY source_record_id, signal`;
+    expect(rows.map((r) => [r.source_record_id, r.signal, r.kind])).toEqual([
       ["ok2026abcd", "earthquake", "POLYGON"],
       ["urn:oid:2.49.0.1.840.0.aaa", "hail", "MULTIPOLYGON"],
       ["urn:oid:2.49.0.1.840.0.aaa", "high_wind", "MULTIPOLYGON"],
     ]);
     // M4.6 radius is about 15km, so roughly 715 km² of footprint.
-    expect(rows.rows[0]!.km2).toBeGreaterThan(600);
-    expect(rows.rows[0]!.km2).toBeLessThan(800);
+    expect(rows[0]!.km2).toBeGreaterThan(600);
+    expect(rows[0]!.km2).toBeLessThan(800);
   });
 });

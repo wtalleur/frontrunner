@@ -1,5 +1,6 @@
 dist
 node_modules
 pnpm-lock.yaml
-packages/db/drizzle
+packages/db/src/generated
+packages/db/prisma/migrations
 coverage

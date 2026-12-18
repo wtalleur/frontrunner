@@ -1,20 +1,20 @@
-import { drizzle, type NodePgDatabase } from "drizzle-orm/node-postgres";
-import { Pool, type PoolConfig } from "pg";
-import * as schema from "./schema";
+import { PrismaPg } from "@prisma/adapter-pg";
+import { PrismaClient } from "./generated/prisma/client";
 
-export type Database = NodePgDatabase<typeof schema>;
+export type Database = PrismaClient;
 
 export interface DbHandle {
-  db: Database;
-  pool: Pool;
+  prisma: PrismaClient;
   close: () => Promise<void>;
 }
 
-export function createDb(
-  connectionString: string,
-  options: Omit<PoolConfig, "connectionString"> = {},
-): DbHandle {
-  const pool = new Pool({ connectionString, max: 10, ...options });
-  const db = drizzle(pool, { schema });
-  return { db, pool, close: () => pool.end() };
+export interface DbOptions {
+  /** Max connections in the pg pool. */
+  max?: number;
+}
+
+export function createDb(connectionString: string, options: DbOptions = {}): DbHandle {
+  const adapter = new PrismaPg({ connectionString, max: options.max ?? 10 });
+  const prisma = new PrismaClient({ adapter });
+  return { prisma, close: () => prisma.$disconnect() };
 }

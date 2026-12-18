@@ -28,7 +28,10 @@ RUN --mount=type=cache,id=pnpm,target=/pnpm/store \
     pnpm --filter @frontrunner/worker deploy --prod --legacy /out/worker
 
 FROM ${NODE_IMAGE} AS node-runtime
-ENV NODE_ENV=production
+ENV NODE_ENV=production CHECKPOINT_DISABLE=1
+# OpenSSL for Prisma's schema engine, which the migration job runs from the API image.
+RUN apt-get update && apt-get install -y --no-install-recommends openssl ca-certificates \
+    && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
 USER node
 

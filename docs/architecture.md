@@ -31,7 +31,9 @@ and source catalog, the play definition schema (Zod), template plays, the v0 sco
 outreach rules. The API validates requests with it, the worker uses its severity helpers and
 workflow names, and the web app renders its labels.
 
-**packages/db** owns the schema. Notable tables: `parcels` (fit attributes as columns plus a
+**packages/db** owns the schema, written in Prisma (`prisma/schema.prisma`) with migrations in
+`prisma/migrations`. PostGIS columns are `Unsupported` in Prisma, so spatial reads and writes use
+`$queryRaw`/`$executeRaw` with bound parameters; everything else uses the typed client. Notable tables: `parcels` (fit attributes as columns plus a
 `features` jsonb for the long tail, PostGIS point), `signal_events` (PostGIS footprint, severity
 0 to 1, provenance: source URL, record id, fetch time), `signal_sources` and `source_sync_runs`
 (monitoring), `plays` and `play_matches`, and `suppressions` (opt-outs). Every row from an outside

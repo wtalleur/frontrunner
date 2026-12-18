@@ -1,0 +1,247 @@
+// Frontrunner property graph. PostGIS columns are `Unsupported` in Prisma: read and write
+// them with raw SQL (ST_* functions); everything else goes through the typed client.
+
+generator client {
+  provider     = "prisma-client"
+  output       = "../src/generated/prisma"
+  moduleFormat = "cjs"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Plan {
+  free
+  starter
+  pro
+  scale
+
+  @@map("plan")
+}
+
+enum MemberRole {
+  owner
+  admin
+  member
+
+  @@map("member_role")
+}
+
+enum SignalFamily {
+  event
+  fit
+
+  @@map("signal_family")
+}
+
+enum SyncStatus {
+  running
+  succeeded
+  failed
+
+  @@map("sync_status")
+}
+
+// ---------------------------------------------------------------------------
+// Accounts
+// ---------------------------------------------------------------------------
+
+model Organization {
+  id            String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  name          String
+  slug          String       @unique
+  plan          Plan         @default(free)
+  creditBalance Int          @default(10) @map("credit_balance")
+  createdAt     DateTime     @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt     DateTime     @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
+  memberships   Membership[]
+  plays         Play[]
+
+  @@map("organizations")
+}
+
+model User {
+  id          String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  email       String       @unique
+  name        String?
+  createdAt   DateTime     @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt   DateTime     @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
+  memberships Membership[]
+
+  @@map("users")
+}
+
+model Membership {
+  organizationId String       @map("organization_id") @db.Uuid
+  userId         String       @map("user_id") @db.Uuid
+  role           MemberRole   @default(member)
+  createdAt      DateTime     @default(now()) @map("created_at") @db.Timestamptz
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  user           User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([organizationId, userId])
+  @@map("memberships")
+}
+
+// ---------------------------------------------------------------------------
+// Property graph
+// ---------------------------------------------------------------------------
+
+/// One row per parcel. Commonly filtered fit attributes get real columns; the long tail
+/// lives in `features` and is promoted to a column once plays use it heavily.
+model Parcel {
+  id                 String                               @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  /// County FIPS + assessor parcel number, the natural key across sources.
+  fips               String
+  apn                String
+  addressLine        String?                              @map("address_line")
+  city               String?
+  state              String?
+  zip                String?
+  location           Unsupported("geometry(Point, 4326)")
+  yearBuilt          Int?                                 @map("year_built")
+  lotSizeSqft        Int?                                 @map("lot_size_sqft")
+  livingAreaSqft     Int?                                 @map("living_area_sqft")
+  ownerName          String?                              @map("owner_name")
+  ownerOccupied      Boolean?                             @map("owner_occupied")
+  lastSaleDate       DateTime?                            @map("last_sale_date") @db.Date
+  lastSalePrice      Int?                                 @map("last_sale_price")
+  roofYear           Int?                                 @map("roof_year")
+  lastHvacPermitYear Int?                                 @map("last_hvac_permit_year")
+  /// solarSunHoursPerYear, roofAzimuthDeg, electricRateCentsKwh, hasSolar, hasPool, treeCanopyPct ...
+  features           Json                                 @default("{}")
+  /// Provenance: which source last wrote this row, and from where.
+  source             String
+  sourceUrl          String?                              @map("source_url")
+  fetchedAt          DateTime                             @default(now()) @map("fetched_at") @db.Timestamptz
+  createdAt          DateTime                             @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt          DateTime                             @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
+  events             SignalEvent[]
+  matches            PlayMatch[]
+  suppressions       Suppression[]
+
+  @@unique([fips, apn], map: "parcels_fips_apn_uq")
+  @@index([location], map: "parcels_location_gix", type: Gist)
+  @@index([zip], map: "parcels_zip_idx")
+  @@map("parcels")
+}
+
+model SignalSource {
+  key          String          @id
+  name         String
+  enabled      Boolean         @default(true)
+  lastSyncAt   DateTime?       @map("last_sync_at") @db.Timestamptz
+  lastStatus   SyncStatus?     @map("last_status")
+  lastRowCount Int?            @map("last_row_count")
+  lastError    String?         @map("last_error")
+  createdAt    DateTime        @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt    DateTime        @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
+  runs         SourceSyncRun[]
+  events       SignalEvent[]
+
+  @@map("signal_sources")
+}
+
+/// Every run of a source adapter, for monitoring ("alert when a source returns zero rows").
+model SourceSyncRun {
+  id            String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  sourceKey     String       @map("source_key")
+  workflowId    String?      @map("workflow_id")
+  status        SyncStatus   @default(running)
+  startedAt     DateTime     @default(now()) @map("started_at") @db.Timestamptz
+  finishedAt    DateTime?    @map("finished_at") @db.Timestamptz
+  fetchedCount  Int?         @map("fetched_count")
+  upsertedCount Int?         @map("upserted_count")
+  error         String?
+  source        SignalSource @relation(fields: [sourceKey], references: [key])
+
+  @@index([sourceKey, startedAt], map: "source_sync_runs_source_started_idx")
+  @@map("source_sync_runs")
+}
+
+/// Event signals with their footprint. Storm alerts are polygons, quakes are buffered
+/// points, permits and sales are the parcel's point. Matching is a spatial join.
+model SignalEvent {
+  id             String                                  @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  sourceKey      String                                  @map("source_key")
+  sourceRecordId String                                  @map("source_record_id")
+  signal         String
+  family         SignalFamily                            @default(event)
+  severity       Float                                   @db.Real
+  headline       String?
+  footprint      Unsupported("geometry(Geometry, 4326)")
+  parcelId       String?                                 @map("parcel_id") @db.Uuid
+  occurredAt     DateTime                                @map("occurred_at") @db.Timestamptz
+  expiresAt      DateTime?                               @map("expires_at") @db.Timestamptz
+  payload        Json                                    @default("{}")
+  sourceUrl      String?                                 @map("source_url")
+  fetchedAt      DateTime                                @default(now()) @map("fetched_at") @db.Timestamptz
+  createdAt      DateTime                                @default(now()) @map("created_at") @db.Timestamptz
+  source         SignalSource                            @relation(fields: [sourceKey], references: [key])
+  parcel         Parcel?                                 @relation(fields: [parcelId], references: [id], onDelete: SetNull)
+
+  @@unique([sourceKey, sourceRecordId, signal], map: "signal_events_source_record_signal_uq")
+  @@index([footprint], map: "signal_events_footprint_gix", type: Gist)
+  @@index([signal, occurredAt], map: "signal_events_signal_occurred_idx")
+  @@map("signal_events")
+}
+
+// ---------------------------------------------------------------------------
+// Plays
+// ---------------------------------------------------------------------------
+
+model Play {
+  id             String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId String?       @map("organization_id") @db.Uuid
+  name           String
+  templateSlug   String?       @map("template_slug")
+  /// A PlayDefinition from @frontrunner/shared.
+  definition     Json
+  alertsEnabled  Boolean       @default(true) @map("alerts_enabled")
+  lastRunAt      DateTime?     @map("last_run_at") @db.Timestamptz
+  createdAt      DateTime      @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt      DateTime      @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
+  organization   Organization? @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  matches        PlayMatch[]
+
+  @@index([organizationId], map: "plays_org_idx")
+  @@map("plays")
+}
+
+model PlayMatch {
+  playId         String   @map("play_id") @db.Uuid
+  parcelId       String   @map("parcel_id") @db.Uuid
+  score          Float
+  /// ScoreReason[] from @frontrunner/shared.
+  reasons        Json     @default("[]")
+  firstMatchedAt DateTime @default(now()) @map("first_matched_at") @db.Timestamptz
+  lastMatchedAt  DateTime @default(now()) @map("last_matched_at") @db.Timestamptz
+  play           Play     @relation(fields: [playId], references: [id], onDelete: Cascade)
+  parcel         Parcel   @relation(fields: [parcelId], references: [id], onDelete: Cascade)
+
+  @@id([playId, parcelId])
+  @@index([playId, score], map: "play_matches_play_score_idx")
+  @@map("play_matches")
+}
+
+// ---------------------------------------------------------------------------
+// Compliance
+// ---------------------------------------------------------------------------
+
+/// Households that asked not to be contacted. Checked before every unlock and send.
+/// Store emails lowercased.
+model Suppression {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  parcelId  String?  @map("parcel_id") @db.Uuid
+  email     String?
+  phone     String?
+  reason    String   @default("opt_out")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+  parcel    Parcel?  @relation(fields: [parcelId], references: [id], onDelete: Cascade)
+
+  @@index([parcelId], map: "suppressions_parcel_idx")
+  @@index([email], map: "suppressions_email_idx")
+  @@index([phone], map: "suppressions_phone_idx")
+  @@map("suppressions")
+}

@@ -52,12 +52,12 @@ export class PlaysService {
     rowLimit: number,
     opts: { revealOwners: boolean },
   ): Promise<PlayRunResult> {
-    const result = await this.handle.db.execute<CandidateRow>(
+    const rows = await this.handle.prisma.$queryRaw<CandidateRow[]>(
       buildCandidateQuery(def, MAX_CANDIDATES),
     );
     const now = new Date();
 
-    const scored = result.rows
+    const scored = rows
       .map((row): HouseholdResult => {
         const { score, reasons } = scoreHousehold(
           def.events,
@@ -85,7 +85,7 @@ export class PlaysService {
 
     return {
       total: scored.length,
-      truncated: result.rows.length >= MAX_CANDIDATES,
+      truncated: rows.length >= MAX_CANDIDATES,
       households: scored.slice(0, rowLimit),
     };
   }

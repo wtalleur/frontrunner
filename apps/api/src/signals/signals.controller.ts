@@ -1,5 +1,4 @@
 import { Controller, Get, Inject, Query } from "@nestjs/common";
-import { sql } from "drizzle-orm";
 import { z } from "zod";
 import {
   EVENT_SIGNALS,
@@ -8,7 +7,7 @@ import {
   SOURCES,
   bboxSchema,
 } from "@frontrunner/shared";
-import { signalSources, type DbHandle } from "@frontrunner/db";
+import { Prisma, type DbHandle } from "@frontrunner/db";
 import { DB_HANDLE } from "../database/database.module";
 import { CacheService } from "../redis/cache.service";
 import { ZodValidationPipe } from "../common/zod-validation.pipe";
@@ -48,7 +47,7 @@ export class SignalsController {
   /** Live source health: last sync, status and row counts (coverage shown honestly). */
   @Get("sources")
   async sources() {
-    const rows = await this.handle.db.select().from(signalSources);
+    const rows = await this.handle.prisma.signalSource.findMany({ orderBy: { key: "asc" } });
     return rows.map((row) => ({ ...SOURCES[row.key as keyof typeof SOURCES], ...row }));
   }
 
@@ -58,7 +57,7 @@ export class SignalsController {
     const key = `signal-events:v1:${q.bbox.map((n) => n.toFixed(3)).join(",")}:${q.signal ?? "all"}:${q.sinceHours}`;
     return this.cache.getOrSet(key, 60, async () => {
       const [w, s, e, n] = q.bbox;
-      const result = await this.handle.db.execute<{ feature: unknown }>(sql`
+      const rows = await this.handle.prisma.$queryRaw<{ feature: unknown }[]>(Prisma.sql`
         SELECT json_build_object(
           'type', 'Feature',
           'id', id,
@@ -71,11 +70,11 @@ export class SignalsController {
         FROM signal_events
         WHERE footprint && ST_MakeEnvelope(${w}, ${s}, ${e}, ${n}, 4326)
           AND occurred_at >= now() - make_interval(hours => ${q.sinceHours})
-          ${q.signal ? sql`AND signal = ${q.signal}` : sql``}
+          ${q.signal ? Prisma.sql`AND signal = ${q.signal}` : Prisma.empty}
         ORDER BY occurred_at DESC
         LIMIT 2000
       `);
-      return { type: "FeatureCollection", features: result.rows.map((r) => r.feature) };
+      return { type: "FeatureCollection", features: rows.map((r) => r.feature) };
     });
   }
 }

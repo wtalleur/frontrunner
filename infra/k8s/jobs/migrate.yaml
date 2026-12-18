@@ -1,5 +1,5 @@
-# Applied by the deploy workflow before rolling out new pods. It runs the Drizzle
-# migrations that ship inside the API image. IMAGE and NAME are filled in at deploy time.
+# Applied by the deploy workflow before rolling out new pods. It runs `prisma migrate deploy`
+# with the schema and migrations that ship inside the API image. IMAGE and NAME are filled in at deploy time.
 apiVersion: batch/v1
 kind: Job
 metadata:
@@ -20,7 +20,10 @@ spec:
       containers:
         - name: migrate
           image: IMAGE
-          command: ["node", "node_modules/@frontrunner/db/dist/migrate.js"]
+          workingDir: /app/node_modules/@frontrunner/db
+          command: ["node_modules/.bin/prisma", "migrate", "deploy"]
+          env:
+            - { name: CHECKPOINT_DISABLE, value: "1" }
           envFrom:
             - secretRef: { name: frontrunner-secrets }
           securityContext:

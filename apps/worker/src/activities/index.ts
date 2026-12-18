@@ -1,19 +1,21 @@
 import { heartbeat, log } from "@temporalio/activity";
 import { ApplicationFailure } from "@temporalio/common";
-import { eq, sql } from "drizzle-orm";
 import type { SourceKey, SyncSourceResult } from "@frontrunner/shared";
-import { signalSources, sourceSyncRuns, type Database } from "@frontrunner/db";
+import { Prisma, type Database } from "@frontrunner/db";
 import type { NormalizedEvent, SourceAdapter } from "../sources/types";
 
 const BATCH_SIZE = 200;
 
-function footprintSql(e: NormalizedEvent) {
+function footprintSql(e: NormalizedEvent): Prisma.Sql {
   return e.footprint.kind === "geojson"
-    ? sql`ST_Multi(ST_MakeValid(ST_SetSRID(ST_GeomFromGeoJSON(${JSON.stringify(e.footprint.geometry)}), 4326)))`
-    : sql`ST_Buffer(ST_SetSRID(ST_MakePoint(${e.footprint.lng}, ${e.footprint.lat}), 4326)::geography, ${e.footprint.radiusMeters})::geometry`;
+    ? Prisma.sql`ST_Multi(ST_MakeValid(ST_SetSRID(ST_GeomFromGeoJSON(${JSON.stringify(e.footprint.geometry)}), 4326)))`
+    : Prisma.sql`ST_Buffer(ST_SetSRID(ST_MakePoint(${e.footprint.lng}, ${e.footprint.lat}), 4326)::geography, ${e.footprint.radiusMeters})::geometry`;
 }
 
-/** Idempotent upsert keyed on (source, record, signal), so retries and re-syncs are safe. */
+/**
+ * Idempotent upsert keyed on (source, record, signal), so retries and re-syncs are safe.
+ * Footprints are PostGIS, which the Prisma client cannot write, so this is raw SQL.
+ */
 export async function upsertEvents(
   db: Database,
   events: NormalizedEvent[],
@@ -21,21 +23,16 @@ export async function upsertEvents(
 ): Promise<number> {
   let upserted = 0;
   for (let i = 0; i < events.length; i += BATCH_SIZE) {
-    const batch = events.slice(i, i + BATCH_SIZE);
-    const values = sql.join(
-      batch.map(
-        (
-          e,
-        ) => sql`(${e.sourceKey}, ${e.sourceRecordId}, ${e.signal}, 'event', ${e.severity}, ${e.headline},
-          ${footprintSql(e)}, ${e.occurredAt.toISOString()}::timestamptz, ${e.expiresAt?.toISOString() ?? null}::timestamptz,
-          ${JSON.stringify(e.payload)}::jsonb, ${e.sourceUrl}, now())`,
-      ),
-      sql`, `,
+    const values = events.slice(i, i + BATCH_SIZE).map(
+      (e) => Prisma.sql`(${e.sourceKey}, ${e.sourceRecordId}, ${e.signal}, 'event'::signal_family,
+        ${e.severity}, ${e.headline}, ${footprintSql(e)}, ${e.occurredAt.toISOString()}::timestamptz,
+        ${e.expiresAt?.toISOString() ?? null}::timestamptz, ${JSON.stringify(e.payload)}::jsonb,
+        ${e.sourceUrl}, now())`,
     );
-    const result = await db.execute(sql`
+    upserted += await db.$executeRaw`
       INSERT INTO signal_events (source_key, source_record_id, signal, family, severity, headline,
         footprint, occurred_at, expires_at, payload, source_url, fetched_at)
-      VALUES ${values}
+      VALUES ${Prisma.join(values)}
       ON CONFLICT (source_key, source_record_id, signal) DO UPDATE SET
         severity = EXCLUDED.severity,
         headline = EXCLUDED.headline,
@@ -43,9 +40,7 @@ export async function upsertEvents(
         expires_at = EXCLUDED.expires_at,
         payload = EXCLUDED.payload,
         source_url = EXCLUDED.source_url,
-        fetched_at = EXCLUDED.fetched_at
-    `);
-    upserted += result.rowCount ?? 0;
+        fetched_at = EXCLUDED.fetched_at`;
     onProgress(upserted);
   }
   return upserted;
@@ -57,11 +52,11 @@ export function createActivities(
 ) {
   return {
     async startSyncRun(sourceKey: SourceKey, workflowId: string): Promise<string> {
-      const [run] = await db
-        .insert(sourceSyncRuns)
-        .values({ sourceKey, workflowId })
-        .returning({ id: sourceSyncRuns.id });
-      return run!.id;
+      const run = await db.sourceSyncRun.create({
+        data: { sourceKey, workflowId },
+        select: { id: true },
+      });
+      return run.id;
     },
 
     async fetchAndStore(sourceKey: SourceKey): Promise<Omit<SyncSourceResult, "sourceKey">> {
@@ -85,27 +80,27 @@ export function createActivities(
     ): Promise<void> {
       const now = new Date();
       const status = outcome.ok ? "succeeded" : "failed";
-      await db.transaction(async (tx) => {
-        await tx
-          .update(sourceSyncRuns)
-          .set({
+      await db.$transaction([
+        db.sourceSyncRun.update({
+          where: { id: runId },
+          data: {
             status,
             finishedAt: now,
             fetchedCount: outcome.ok ? outcome.fetched : null,
             upsertedCount: outcome.ok ? outcome.upserted : null,
             error: outcome.ok ? null : outcome.error,
-          })
-          .where(eq(sourceSyncRuns.id, runId));
-        await tx
-          .update(signalSources)
-          .set({
+          },
+        }),
+        db.signalSource.update({
+          where: { key: sourceKey },
+          data: {
             lastSyncAt: now,
             lastStatus: status,
             lastRowCount: outcome.ok ? outcome.fetched : null,
             lastError: outcome.ok ? null : outcome.error,
-          })
-          .where(eq(signalSources.key, sourceKey));
-      });
+          },
+        }),
+      ]);
       // A live feed that suddenly returns nothing usually means the source changed shape.
       if (outcome.ok && outcome.fetched === 0) log.warn("source returned zero rows", { sourceKey });
     },

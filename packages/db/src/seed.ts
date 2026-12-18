@@ -1,5 +1,5 @@
 import { createDb } from "./client";
-import { parcels } from "./schema";
+import { Prisma } from "./generated/prisma/client";
 import { ensureSignalSources } from "./sources";
 
 /**
@@ -37,10 +37,10 @@ const METROS = [
 async function main() {
   const url = process.env.DATABASE_URL;
   if (!url) throw new Error("DATABASE_URL is required");
-  const { db, close } = createDb(url, { max: 1 });
+  const { prisma, close } = createDb(url, { max: 1 });
   const rand = rng(42);
   try {
-    await ensureSignalSources(db);
+    await ensureSignalSources(prisma);
     for (const metro of METROS) {
       const rows = Array.from({ length: 250 }, (_, i) => {
         const yearBuilt = 1965 + Math.floor(rand() * 58);
@@ -52,10 +52,8 @@ async function main() {
           city: metro.name,
           state: metro.state,
           zip: metro.zip[i % metro.zip.length]!,
-          location: {
-            type: "Point" as const,
-            coordinates: [metro.lng + (rand() - 0.5) * 0.25, metro.lat + (rand() - 0.5) * 0.2],
-          },
+          lng: metro.lng + (rand() - 0.5) * 0.25,
+          lat: metro.lat + (rand() - 0.5) * 0.2,
           yearBuilt,
           lotSizeSqft: 5000 + Math.floor(rand() * 40000),
           livingAreaSqft: 1100 + Math.floor(rand() * 3200),
@@ -76,7 +74,20 @@ async function main() {
           source: "seed",
         };
       });
-      await db.insert(parcels).values(rows).onConflictDoNothing();
+      // `location` is PostGIS, which the Prisma client cannot write, so insert with raw SQL.
+      const values = rows.map(
+        (r) => Prisma.sql`(${r.fips}, ${r.apn}, ${r.addressLine}, ${r.city}, ${r.state}, ${r.zip},
+          ST_SetSRID(ST_MakePoint(${r.lng}, ${r.lat}), 4326), ${r.yearBuilt}, ${r.lotSizeSqft},
+          ${r.livingAreaSqft}, ${r.ownerName}, ${r.ownerOccupied}, ${r.lastSaleDate}::date,
+          ${r.lastSalePrice}, ${r.roofYear}, ${r.lastHvacPermitYear}, ${JSON.stringify(r.features)}::jsonb,
+          ${r.source})`,
+      );
+      await prisma.$executeRaw`
+        INSERT INTO parcels (fips, apn, address_line, city, state, zip, location, year_built,
+          lot_size_sqft, living_area_sqft, owner_name, owner_occupied, last_sale_date,
+          last_sale_price, roof_year, last_hvac_permit_year, features, source)
+        VALUES ${Prisma.join(values)}
+        ON CONFLICT (fips, apn) DO NOTHING`;
     }
     console.log("Seeded synthetic parcels");
   } finally {

@@ -13,7 +13,7 @@ how to reach them. Product site: [getfrontrunner.ai](https://getfrontrunner.ai).
 | `apps/worker`       | Temporal worker: durable, scheduled ingestion of data sources into the property graph                                                          |
 | `apps/web`          | React + Vite app: marketing page, Signal Explorer map, data source status                                                                      |
 | `packages/shared`   | Domain model used everywhere: trades, signal catalog, play definitions and templates, scoring, outreach compliance rules                       |
-| `packages/db`       | Postgres + PostGIS schema (Drizzle ORM), migrations and a local seed                                                                           |
+| `packages/db`       | Postgres + PostGIS schema (Prisma ORM), migrations and a local seed                                                                            |
 | `infra/docker`      | Local Postgres/PostGIS, Redis and Temporal via Docker Compose, plus the web nginx config                                                       |
 | `infra/k8s`         | Kustomize manifests for GKE: base plus `staging` and `production` overlays                                                                     |
 | `infra/terraform`   | Google Cloud foundation: VPC, GKE Autopilot, Cloud SQL, Memorystore, Artifact Registry, Secret Manager, Workload Identity for GitHub Actions   |
@@ -54,7 +54,7 @@ pnpm lint            # ESLint across the monorepo
 pnpm typecheck       # TypeScript in every package
 pnpm test            # Vitest; database tests run when DATABASE_URL is set
 pnpm format          # Prettier
-pnpm db:generate     # new migration after editing packages/db/src/schema.ts
+pnpm db:migration:new  # new migration after editing packages/db/prisma/schema.prisma
 ```
 
 ## API at a glance

@@ -3,6 +3,8 @@ packages:
   - "packages/*"
 onlyBuiltDependencies:
   - "@swc/core"
+  - "@prisma/engines"
   - "@temporalio/core-bridge"
   - esbuild
+  - prisma
   - protobufjs
