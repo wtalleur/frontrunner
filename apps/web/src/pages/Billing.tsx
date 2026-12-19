@@ -24,8 +24,11 @@ export function PlanCards({ current }: { current?: PlanKey }) {
           const plan = PLANS[key];
           const isCurrent = current === key;
           return (
-            <article key={key} className={`plan${isCurrent ? " current" : ""}`}>
-              <h2>{plan.name}</h2>
+            <article key={key} className={`plan plan-${key}${isCurrent ? " current" : ""}`}>
+              <h2>
+                {plan.name}
+                {key === "pro" && !current && <span className="plan-tag">Recommended</span>}
+              </h2>
               <p className="muted">{plan.tagline}</p>
               <p className="price">
                 {plan.priceFrom && <span className="muted">from </span>}${plan.priceMonthlyUsd}
@@ -73,10 +76,19 @@ export function PlanCards({ current }: { current?: PlanKey }) {
 export function Pricing() {
   const me = useMe();
   return (
-    <section className="page">
-      <h1>Pricing</h1>
-      <p className="lede">Start free. Upgrade when Frontrunner is finding you work.</p>
+    <section className="page page-wide">
+      <header className="page-head">
+        <p className="kicker">Pricing</p>
+        <h1>One won job pays for a year.</h1>
+        <p className="lede">
+          Start free. Upgrade when Frontrunner is finding you work. Plans are priced on the ZIP
+          codes you watch and the households you unlock.
+        </p>
+      </header>
       <PlanCards current={me.data?.organization.plan} />
+      <p className="muted page-note">
+        One credit unlocks one household's owner and contact details. Prices in US dollars.
+      </p>
     </section>
   );
 }

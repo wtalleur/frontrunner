@@ -1,19 +1,35 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { EVENT_SIGNALS, type PlayArea } from "@frontrunner/shared";
+import { useSearchParams } from "react-router-dom";
+import { EVENT_SIGNALS, getPlayTemplate, type PlayArea } from "@frontrunner/shared";
 import { SignalMap } from "../components/SignalMap";
 import { api, type PlayRunResult } from "../lib/api";
 import { parseZipArea } from "../lib/area";
 
 export function Explorer() {
   const templates = useQuery({ queryKey: ["templates"], queryFn: api.templates });
-  const [slug, setSlug] = useState("storm-response");
-  const [zipInput, setZipInput] = useState("74012, 74133, 74137");
+  // Marketing pages deep-link here with the play and area filled in: /explorer?play=…&zip=…
+  const [params] = useSearchParams();
+  const linkedPlay = getPlayTemplate(params.get("play") ?? "")?.slug;
+  const linkedZip = params.get("zip");
+  const [slug, setSlug] = useState(linkedPlay ?? "storm-response");
+  const [zipInput, setZipInput] = useState(linkedZip ?? "74012, 74133, 74137");
   const [areaError, setAreaError] = useState<string | null>(null);
 
   const run = useMutation({
     mutationFn: ({ slug, area }: { slug: string; area: PlayArea }) => api.runTemplate(slug, area),
   });
+
+  // A link that names an area shows a result, not a form: run it once on arrival.
+  const autoRan = useRef(false);
+  const { mutate } = run;
+  useEffect(() => {
+    if (autoRan.current || !linkedZip) return;
+    autoRan.current = true;
+    const area = parseZipArea(linkedZip);
+    if (typeof area === "string") setAreaError(area);
+    else mutate({ slug: linkedPlay ?? "storm-response", area });
+  }, [linkedPlay, linkedZip, mutate]);
 
   const selected = templates.data?.find((t) => t.slug === slug);
   const result: PlayRunResult | undefined = run.data;

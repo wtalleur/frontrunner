@@ -9,12 +9,15 @@ export function Sources() {
   });
 
   return (
-    <section className="page">
-      <h1>Data sources</h1>
-      <p className="lede">
-        Every signal joins to a parcel. Live sources sync on a schedule; this page shows what is
-        connected today and when each last ran.
-      </p>
+    <section className="page page-wide">
+      <header className="page-head">
+        <p className="kicker">Data sources</p>
+        <h1>Every signal joins to a parcel.</h1>
+        <p className="lede">
+          Live sources sync on a schedule. This page shows what is connected today and when each
+          last ran.
+        </p>
+      </header>
       {sources.isError && <p className="error">{sources.error.message}</p>}
       <table className="households">
         <thead>

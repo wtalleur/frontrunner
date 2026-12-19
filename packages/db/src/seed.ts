@@ -35,8 +35,9 @@ const METROS = [
 ];
 
 async function main() {
-  const url = process.env.DATABASE_URL;
-  if (!url) throw new Error("DATABASE_URL is required");
+  // Same local default as prisma.config.ts, so `pnpm db:migrate && pnpm db:seed` works as is.
+  const url =
+    process.env.DATABASE_URL ?? "postgres://frontrunner:frontrunner@localhost:5432/frontrunner";
   const { prisma, close } = createDb(url, { max: 1 });
   const rand = rng(42);
   try {

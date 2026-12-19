@@ -29,6 +29,8 @@ services:
   temporal:
     # Single-binary dev server with the Web UI at http://localhost:8233
     image: temporalio/temporal:1.11.0
+    # The named volume is created root-owned; the image's default user can't write to it.
+    user: root
     command: ["server", "start-dev", "--ip", "0.0.0.0", "--db-filename", "/data/temporal.db"]
     ports: ["127.0.0.1:7233:7233", "127.0.0.1:8233:8233"]
     volumes: [temporaldata:/data]
