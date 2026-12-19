@@ -57,3 +57,12 @@ patches:
       - op: replace
         path: /spec/minAvailable
         value: 0
+  # Sign-in and Stripe Checkout redirect back to APP_URL.
+  - target: { kind: ConfigMap, name: frontrunner-config }
+    patch: |-
+      - op: add
+        path: /data/APP_URL
+        value: https://staging.getfrontrunner.ai
+      - op: add
+        path: /data/CORS_ORIGINS
+        value: https://staging.getfrontrunner.ai

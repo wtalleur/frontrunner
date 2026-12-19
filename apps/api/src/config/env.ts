@@ -27,6 +27,24 @@ export const envSchema = z.object({
   ANTHROPIC_MODEL: z.string().default("claude-opus-5-5"),
   ANTHROPIC_EFFORT: z.enum(["low", "medium", "high", "xhigh", "max"]).default("medium"),
   GOOGLE_MAPS_API_KEY: optionalString,
+
+  /** Public origin of the web app; sign-in and Stripe redirect back here. */
+  APP_URL: z.string().url().default("http://localhost:5173"),
+
+  // WorkOS AuthKit. Sign-in is off (routes return 503) until all three are set.
+  WORKOS_API_KEY: optionalString,
+  WORKOS_CLIENT_ID: optionalString,
+  /** Encrypts the session cookie. At least 32 characters; `openssl rand -base64 32`. */
+  WORKOS_COOKIE_PASSWORD: z.preprocess(emptyToUndefined, z.string().min(32).optional()),
+  /** Defaults to `${APP_URL}/api/v1/auth/callback`. Must be listed in the WorkOS dashboard. */
+  WORKOS_REDIRECT_URI: z.preprocess(emptyToUndefined, z.string().url().optional()),
+
+  // Stripe. Billing is off (routes return 503) until the key and both prices are set.
+  STRIPE_SECRET_KEY: optionalString,
+  STRIPE_WEBHOOK_SECRET: optionalString,
+  /** Price IDs (price_...): Pro is a flat monthly price, Team a per-seat monthly price. */
+  STRIPE_PRICE_PRO: optionalString,
+  STRIPE_PRICE_TEAM: optionalString,
 });
 
 export type Env = z.infer<typeof envSchema>;

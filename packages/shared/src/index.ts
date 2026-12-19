@@ -6,3 +6,5 @@ export * from "./scoring";
 export * from "./severity";
 export * from "./compliance";
 export * from "./workflows";
+export * from "./billing";
+export * from "./tenancy";

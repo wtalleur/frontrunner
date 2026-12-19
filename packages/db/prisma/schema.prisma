@@ -13,9 +13,8 @@ datasource db {
 
 enum Plan {
   free
-  starter
   pro
-  scale
+  team
 
   @@map("plan")
 }
@@ -47,27 +46,45 @@ enum SyncStatus {
 // Accounts
 // ---------------------------------------------------------------------------
 
+/// A workspace (tenant). Every tenant-owned row hangs off one of these.
 model Organization {
-  id            String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  name          String
-  slug          String       @unique
-  plan          Plan         @default(free)
-  creditBalance Int          @default(10) @map("credit_balance")
-  createdAt     DateTime     @default(now()) @map("created_at") @db.Timestamptz
-  updatedAt     DateTime     @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
-  memberships   Membership[]
-  plays         Play[]
+  id                   String               @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  name                 String
+  slug                 String               @unique
+  plan                 Plan                 @default(free)
+  creditBalance        Int                  @default(10) @map("credit_balance")
+  /// Billing, kept in step with Stripe by the webhook. Stripe is the source of truth.
+  stripeCustomerId     String?              @unique @map("stripe_customer_id")
+  stripeSubscriptionId String?              @unique @map("stripe_subscription_id")
+  subscriptionStatus   String?              @map("subscription_status")
+  seatQuantity         Int?                 @map("seat_quantity")
+  currentPeriodEnd     DateTime?            @map("current_period_end") @db.Timestamptz
+  cancelAtPeriodEnd    Boolean              @default(false) @map("cancel_at_period_end")
+  createdAt            DateTime             @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt            DateTime             @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
+  memberships          Membership[]
+  invitations          Invitation[]
+  domains              OrganizationDomain[]
+  plays                Play[]
 
   @@map("organizations")
 }
 
+/// A person. Identity lives in WorkOS; `workosUserId` links the two. Store emails lowercased.
 model User {
-  id          String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  email       String       @unique
-  name        String?
-  createdAt   DateTime     @default(now()) @map("created_at") @db.Timestamptz
-  updatedAt   DateTime     @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
-  memberships Membership[]
+  id                 String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  workosUserId       String?      @unique @map("workos_user_id")
+  email              String       @unique
+  emailVerified      Boolean      @default(false) @map("email_verified")
+  name               String?
+  avatarUrl          String?      @map("avatar_url")
+  /// The workspace the user last worked in; the default after sign-in.
+  lastOrganizationId String?      @map("last_organization_id") @db.Uuid
+  lastSignInAt       DateTime?    @map("last_sign_in_at") @db.Timestamptz
+  createdAt          DateTime     @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt          DateTime     @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
+  memberships        Membership[]
+  invitationsSent    Invitation[] @relation("InvitedBy")
 
   @@map("users")
 }
@@ -77,11 +94,61 @@ model Membership {
   userId         String       @map("user_id") @db.Uuid
   role           MemberRole   @default(member)
   createdAt      DateTime     @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt      DateTime     @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
   organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   user           User         @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@id([organizationId, userId])
+  @@index([userId], map: "memberships_user_idx")
   @@map("memberships")
+}
+
+/// An invitation to join a workspace, matched to the invitee by verified email at sign-in.
+/// Pending means not accepted, not revoked and not expired.
+model Invitation {
+  id                 String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId     String       @map("organization_id") @db.Uuid
+  email              String
+  role               MemberRole   @default(member)
+  invitedById        String?      @map("invited_by_id") @db.Uuid
+  /// Set when WorkOS sent the invitation email.
+  workosInvitationId String?      @map("workos_invitation_id")
+  expiresAt          DateTime     @map("expires_at") @db.Timestamptz
+  acceptedAt         DateTime?    @map("accepted_at") @db.Timestamptz
+  revokedAt          DateTime?    @map("revoked_at") @db.Timestamptz
+  createdAt          DateTime     @default(now()) @map("created_at") @db.Timestamptz
+  organization       Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  invitedBy          User?        @relation("InvitedBy", fields: [invitedById], references: [id], onDelete: SetNull)
+
+  @@index([email], map: "invitations_email_idx")
+  @@index([organizationId], map: "invitations_org_idx")
+  @@map("invitations")
+}
+
+/// An email domain a workspace claims. With `autoJoin`, anyone who signs in with a verified
+/// address at the domain joins the workspace with `role`. Consumer domains can't be claimed.
+model OrganizationDomain {
+  id             String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId String       @map("organization_id") @db.Uuid
+  domain         String       @unique
+  autoJoin       Boolean      @default(true) @map("auto_join")
+  role           MemberRole   @default(member)
+  /// How the claim was proven: "email" means the claimer signed in with a verified address there.
+  verifiedBy     String       @default("email") @map("verified_by")
+  createdAt      DateTime     @default(now()) @map("created_at") @db.Timestamptz
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId], map: "organization_domains_org_idx")
+  @@map("organization_domains")
+}
+
+/// Stripe webhook events already handled, so a redelivery is a no-op.
+model StripeEvent {
+  id          String   @id
+  type        String
+  processedAt DateTime @default(now()) @map("processed_at") @db.Timestamptz
+
+  @@map("stripe_events")
 }
 
 // ---------------------------------------------------------------------------
