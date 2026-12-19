@@ -17,6 +17,11 @@ locals {
     "frontrunner-anthropic-api-key",
     "frontrunner-google-maps-api-key",
     "frontrunner-admin-token",
+    "frontrunner-workos-api-key",
+    "frontrunner-workos-client-id",
+    "frontrunner-workos-cookie-password",
+    "frontrunner-stripe-secret-key",
+    "frontrunner-stripe-webhook-secret",
   ]
 }
 

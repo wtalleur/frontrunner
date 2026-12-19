@@ -21,7 +21,8 @@ how to reach them. Product site: [getfrontrunner.ai](https://getfrontrunner.ai).
 
 Read [docs/architecture.md](docs/architecture.md) for how the pieces fit together,
 [docs/deployment.md](docs/deployment.md) to stand up Google Cloud and DNS, and
-[docs/compliance.md](docs/compliance.md) for the guardrails built into the product.
+[docs/compliance.md](docs/compliance.md) for the guardrails built into the product and
+[docs/accounts-and-billing.md](docs/accounts-and-billing.md) for sign-in, workspaces and plans.
 
 ## Run it locally
 
@@ -45,7 +46,8 @@ curl -X POST localhost:3000/api/v1/admin/sources/nws_alerts/sync -H "authorizati
 ```
 
 Without API keys the app still runs: the map shows a placeholder and `/api/v1/outreach/opener`
-returns 503.
+returns 503. Sign-in (WorkOS) and billing (Stripe) stay off until their keys are set; see
+[docs/accounts-and-billing.md](docs/accounts-and-billing.md).
 
 ## Everyday commands
 
@@ -59,15 +61,19 @@ pnpm db:migration:new  # new migration after editing packages/db/prisma/schema.p
 
 ## API at a glance
 
-| Method and path                              | Purpose                                                     |
-| -------------------------------------------- | ----------------------------------------------------------- |
-| `GET /healthz`, `GET /readyz`                | Liveness and readiness (Postgres + Redis)                   |
-| `GET /api/v1/plays/templates`                | Template plays per launch pack                              |
-| `POST /api/v1/plays/templates/:slug/preview` | Run a template over `{ area }`; owners blurred, top 25 rows |
-| `POST /api/v1/plays/preview`                 | Run a custom play definition                                |
-| `GET /api/v1/signals/catalog`                | Event signals, fit fields and sources                       |
-| `GET /api/v1/signals/sources`                | Live sync status per source                                 |
-| `GET /api/v1/signals/events?bbox=w,s,e,n`    | Event footprints as GeoJSON for the map                     |
-| `POST /api/v1/outreach/opener`               | AI-written opener that cites the signals that fired         |
-| `GET /api/v1/geo/geocode?q=`                 | Address or ZIP lookup (Google Geocoding, cached 30 days)    |
-| `POST /api/v1/admin/sources/:key/sync`       | Start a source sync now (admin token)                       |
+| Method and path                              | Purpose                                                      |
+| -------------------------------------------- | ------------------------------------------------------------ |
+| `GET /healthz`, `GET /readyz`                | Liveness and readiness (Postgres + Redis)                    |
+| `GET /api/v1/plays/templates`                | Template plays per launch pack                               |
+| `POST /api/v1/plays/templates/:slug/preview` | Run a template over `{ area }`; owners blurred, rows by plan |
+| `POST /api/v1/plays/preview`                 | Run a custom play definition                                 |
+| `GET /api/v1/signals/catalog`                | Event signals, fit fields and sources                        |
+| `GET /api/v1/signals/sources`                | Live sync status per source                                  |
+| `GET /api/v1/signals/events?bbox=w,s,e,n`    | Event footprints as GeoJSON for the map                      |
+| `POST /api/v1/outreach/opener`               | AI-written opener that cites the signals that fired          |
+| `GET /api/v1/geo/geocode?q=`                 | Address or ZIP lookup (Google Geocoding, cached 30 days)     |
+| `POST /api/v1/admin/sources/:key/sync`       | Start a source sync now (admin token)                        |
+| `GET /api/v1/auth/login`, `/callback`        | Sign in with WorkOS AuthKit (email or Google)                |
+| `GET /api/v1/auth/me`                        | Signed-in user, active workspace and role                    |
+| `/api/v1/workspace/...`                      | Members, roles, invitations and claimed domains              |
+| `/api/v1/billing/...`                        | Plans, Stripe Checkout, customer portal and webhook          |

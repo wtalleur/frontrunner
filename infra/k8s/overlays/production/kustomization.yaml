@@ -51,3 +51,12 @@ patches:
       - op: replace
         path: /spec/replicas
         value: 2
+  # Sign-in and Stripe Checkout redirect back to APP_URL.
+  - target: { kind: ConfigMap, name: frontrunner-config }
+    patch: |-
+      - op: add
+        path: /data/APP_URL
+        value: https://getfrontrunner.ai
+      - op: add
+        path: /data/CORS_ORIGINS
+        value: https://getfrontrunner.ai,https://www.getfrontrunner.ai

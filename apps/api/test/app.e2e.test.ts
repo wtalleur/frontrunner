@@ -18,7 +18,7 @@ describe.skipIf(!enabled)("API (e2e)", () => {
 
   beforeAll(async () => {
     const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile();
-    app = moduleRef.createNestApplication();
+    app = moduleRef.createNestApplication({ rawBody: true });
     configureApp(app, app.get<Env>(ENV));
     await app.init();
   });

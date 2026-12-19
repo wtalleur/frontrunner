@@ -15,7 +15,7 @@ async function main() {
       ["error", "warn", "log", "debug", "verbose"].indexOf(boot.LOG_LEVEL) + 1,
     ),
   });
-  const app = await NestFactory.create(AppModule, { logger });
+  const app = await NestFactory.create(AppModule, { logger, rawBody: true });
   const env = app.get<Env>(ENV);
   configureApp(app, env);
   await app.listen(env.API_PORT, "0.0.0.0");
