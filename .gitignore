@@ -1,16 +1,43 @@
+# Dependencies
 node_modules
+.pnpm-store
+
+# Build output and caches
 dist
+build
 coverage
 .turbo
+.vite
+*.tsbuildinfo
+.eslintcache
+
+# Logs
 *.log
+npm-debug.log*
+pnpm-debug.log*
+
+# Environment and secrets
 .env
 .env.*
 !.env.example
+
+# Editors and OS
+.idea
+.vscode
+*.swp
+*.swo
 .DS_Store
+Thumbs.db
+
+# Claude Code local settings
+.claude/settings.local.json
+
+# Terraform
 *.tfstate
 *.tfstate.*
 .terraform
 *.tfvars
 !*.tfvars.example
-*.tsbuildinfo
+
+# Local data
 dump.rdb
