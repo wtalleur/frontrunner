@@ -10,7 +10,7 @@ import {
   NotFoundException,
 } from "@nestjs/common";
 import { randomBytes } from "node:crypto";
-import type { DbHandle, MemberRole, User } from "@frontrunner/db";
+import { lockOrganization, type DbHandle, type MemberRole, type User } from "@frontrunner/db";
 import {
   canInviteAs,
   DOMAIN_PATTERN,
@@ -105,6 +105,9 @@ export class WorkspaceService {
   async changeRole(auth: AuthContext, userId: string, newRole: MemberRoleKey) {
     const organizationId = auth.organization.id;
     await this.prisma.$transaction(async (tx) => {
+      // Serializes role changes and removals per workspace, so two owners demoting each other
+      // at once can't leave it with none.
+      await lockOrganization(tx, organizationId);
       const target = await tx.membership.findUnique({
         where: { organizationId_userId: { organizationId, userId } },
       });
@@ -128,6 +131,9 @@ export class WorkspaceService {
   async removeMember(auth: AuthContext, userId: string) {
     const organizationId = auth.organization.id;
     await this.prisma.$transaction(async (tx) => {
+      // Serializes role changes and removals per workspace, so two owners demoting each other
+      // at once can't leave it with none.
+      await lockOrganization(tx, organizationId);
       const target = await tx.membership.findUnique({
         where: { organizationId_userId: { organizationId, userId } },
       });
@@ -141,6 +147,12 @@ export class WorkspaceService {
       });
       if (error) throw new ForbiddenException(error);
       await tx.membership.delete({ where: { organizationId_userId: { organizationId, userId } } });
+      // Remember the removal so domain auto-join doesn't add them back at their next sign-in.
+      await tx.membershipRemoval.upsert({
+        where: { organizationId_userId: { organizationId, userId } },
+        create: { organizationId, userId },
+        update: { removedAt: new Date() },
+      });
     });
     return { removed: userId };
   }
@@ -169,6 +181,8 @@ export class WorkspaceService {
     const now = new Date();
 
     const invitation = await this.prisma.$transaction(async (tx) => {
+      // Concurrent invitations must not both take the last free seat.
+      await lockOrganization(tx, organizationId);
       const existingMember = await tx.membership.findFirst({
         where: { organizationId, user: { email } },
       });

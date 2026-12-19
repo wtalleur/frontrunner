@@ -1,4 +1,5 @@
 import { RequestMethod, type INestApplication } from "@nestjs/common";
+import type { NestExpressApplication } from "@nestjs/platform-express";
 import cookieParser from "cookie-parser";
 import type { NextFunction, Request, Response } from "express";
 import helmet from "helmet";
@@ -12,6 +13,8 @@ const SAFE_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
  * main.ts and the e2e tests so both run the same HTTP pipeline.
  */
 export function configureApp(app: INestApplication, env: Env) {
+  // req.ip is the real client only when we trust exactly the proxies we run behind.
+  (app as NestExpressApplication).set("trust proxy", env.TRUST_PROXY_HOPS);
   app.use(helmet());
   app.use(cookieParser());
   app.use(sameOriginWrites(env));

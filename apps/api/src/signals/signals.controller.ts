@@ -1,4 +1,4 @@
-import { Controller, Get, Inject, Query } from "@nestjs/common";
+import { Controller, Get, Inject, Query, UseGuards } from "@nestjs/common";
 import { z } from "zod";
 import {
   EVENT_SIGNALS,
@@ -10,6 +10,7 @@ import {
 import { Prisma, type DbHandle } from "@frontrunner/db";
 import { DB_HANDLE } from "../database/database.module";
 import { CacheService } from "../redis/cache.service";
+import { RateLimit, RateLimitGuard } from "../common/rate-limit";
 import { ZodValidationPipe } from "../common/zod-validation.pipe";
 
 const eventsQuerySchema = z.object({
@@ -53,6 +54,8 @@ export class SignalsController {
 
   /** Event footprints in a map viewport, as a GeoJSON FeatureCollection. */
   @Get("events")
+  @UseGuards(RateLimitGuard)
+  @RateLimit({ bucket: "signal-events", limit: 120, windowSeconds: 60, per: "ip" })
   events(@Query(new ZodValidationPipe(eventsQuerySchema)) q: EventsQuery) {
     const key = `signal-events:v1:${q.bbox.map((n) => n.toFixed(3)).join(",")}:${q.signal ?? "all"}:${q.sinceHours}`;
     return this.cache.getOrSet(key, 60, async () => {

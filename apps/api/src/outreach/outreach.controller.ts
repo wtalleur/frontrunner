@@ -1,5 +1,6 @@
 import { Body, Controller, HttpCode, Post, UseGuards } from "@nestjs/common";
 import { AuthGuard } from "../auth/auth.guard";
+import { RateLimit, RateLimitGuard } from "../common/rate-limit";
 import { ZodValidationPipe } from "../common/zod-validation.pipe";
 import { openerRequestSchema, type OpenerRequest } from "./opener.schema";
 import { OpenerService } from "./opener.service";
@@ -14,7 +15,11 @@ export class OutreachController {
    */
   @Post("opener")
   @HttpCode(200)
-  @UseGuards(AuthGuard)
+  @UseGuards(AuthGuard, RateLimitGuard)
+  @RateLimit(
+    { bucket: "opener", limit: 10, windowSeconds: 60 },
+    { bucket: "opener-daily", limit: 300, windowSeconds: 86_400, per: "organization" },
+  )
   opener(@Body(new ZodValidationPipe(openerRequestSchema)) body: OpenerRequest) {
     return this.openers.generate(body);
   }

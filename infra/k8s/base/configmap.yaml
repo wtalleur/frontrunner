@@ -8,6 +8,8 @@ data:
   NODE_ENV: production
   LOG_LEVEL: log
   API_PORT: "3000"
+  # GKE's load balancer appends the client IP and its own to X-Forwarded-For.
+  TRUST_PROXY_HOPS: "2"
   TEMPORAL_NAMESPACE: default
   TEMPORAL_TASK_QUEUE: frontrunner-main
   ANTHROPIC_MODEL: claude-opus-5-5

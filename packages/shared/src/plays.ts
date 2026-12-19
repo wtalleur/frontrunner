@@ -16,8 +16,19 @@ export const bboxSchema = z
   .refine(([w, s, e, n]) => w < e && s < n, "bbox must be [west, south, east, north]");
 export type BBox = z.infer<typeof bboxSchema>;
 
+/**
+ * Widest map area one play can cover, in degrees per side (about 140 miles north to south):
+ * a metro, not a continent, so one public request can't make the database scan every parcel.
+ */
+export const MAX_PLAY_BBOX_DEGREES = 2;
+
+const playBboxSchema = bboxSchema.refine(
+  ([w, s, e, n]) => e - w <= MAX_PLAY_BBOX_DEGREES && n - s <= MAX_PLAY_BBOX_DEGREES,
+  `A play area can be at most ${MAX_PLAY_BBOX_DEGREES} degrees on each side`,
+);
+
 export const playAreaSchema = z.discriminatedUnion("type", [
-  z.object({ type: z.literal("bbox"), bbox: bboxSchema }),
+  z.object({ type: z.literal("bbox"), bbox: playBboxSchema }),
   z.object({ type: z.literal("zips"), zips: z.array(zipCode).min(1).max(100) }),
 ]);
 export type PlayArea = z.infer<typeof playAreaSchema>;
