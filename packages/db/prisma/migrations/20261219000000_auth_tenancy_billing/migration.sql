@@ -1,17 +1,3 @@
--- Packaging is Free, Pro and Team. Old Starter workspaces move to Pro and Scale to Team.
--- AlterEnum
-BEGIN;
-CREATE TYPE "plan_new" AS ENUM ('free', 'pro', 'team');
-ALTER TABLE "public"."organizations" ALTER COLUMN "plan" DROP DEFAULT;
-ALTER TABLE "organizations" ALTER COLUMN "plan" TYPE "plan_new" USING (
-  CASE "plan"::text WHEN 'starter' THEN 'pro' WHEN 'scale' THEN 'team' ELSE "plan"::text END
-)::"plan_new";
-ALTER TYPE "plan" RENAME TO "plan_old";
-ALTER TYPE "plan_new" RENAME TO "plan";
-DROP TYPE "public"."plan_old";
-ALTER TABLE "organizations" ALTER COLUMN "plan" SET DEFAULT 'free';
-COMMIT;
-
 -- AlterTable
 ALTER TABLE "memberships" ADD COLUMN     "updated_at" TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP;
 

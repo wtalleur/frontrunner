@@ -21,8 +21,9 @@ import { DB_HANDLE } from "../src/database/database.module";
 const enabled = Boolean(process.env.DATABASE_URL);
 
 const WEBHOOK_SECRET = "whsec_test_secret";
+const PRICE_STARTER = "price_starter_test";
 const PRICE_PRO = "price_pro_test";
-const PRICE_TEAM = "price_team_test";
+const PRICE_SCALE = "price_scale_test";
 
 class HeaderSessions extends SessionService {
   override get enabled() {
@@ -95,8 +96,9 @@ describe.skipIf(!enabled)("Accounts, invitations and billing (e2e)", () => {
     Object.assign(process.env, {
       STRIPE_SECRET_KEY: "sk_test_fake",
       STRIPE_WEBHOOK_SECRET: WEBHOOK_SECRET,
+      STRIPE_PRICE_STARTER: PRICE_STARTER,
       STRIPE_PRICE_PRO: PRICE_PRO,
-      STRIPE_PRICE_TEAM: PRICE_TEAM,
+      STRIPE_PRICE_SCALE: PRICE_SCALE,
     });
     const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
       .overrideProvider(SessionService)
@@ -143,6 +145,52 @@ describe.skipIf(!enabled)("Accounts, invitations and billing (e2e)", () => {
     await http().get("/api/v1/workspace/members").expect(401);
   });
 
+  const subId = () => `sub_${run}`;
+  async function webhook(type: string, status: string, price: string) {
+    stripe.put(subId(), status, price, ownerOrg);
+    const { payload, header } = signedEvent(type, { id: subId() });
+    return http()
+      .post("/api/v1/billing/webhook")
+      .set("stripe-signature", header)
+      .set("content-type", "application/json")
+      .send(payload)
+      .expect(200);
+  }
+
+  it("refuses invitations beyond the plan's seats", async () => {
+    // Free has one seat, and the owner holds it.
+    const res = await http()
+      .post("/api/v1/workspace/invitations")
+      .set(as(owner))
+      .send({ email: `extra.${run}@example.com` })
+      .expect(402);
+    expect(res.body.message).toMatch(/Upgrade/);
+  });
+
+  it("moves the workspace to Pro from a signed Stripe webhook, once per event", async () => {
+    await http()
+      .post("/api/v1/billing/webhook")
+      .set("stripe-signature", "t=1,v1=bad")
+      .set("content-type", "application/json")
+      .send("{}")
+      .expect(400);
+
+    stripe.put(subId(), "active", PRICE_PRO, ownerOrg);
+    const { payload, header } = signedEvent("customer.subscription.created", { id: subId() });
+    const send = () =>
+      http()
+        .post("/api/v1/billing/webhook")
+        .set("stripe-signature", header)
+        .set("content-type", "application/json")
+        .send(payload)
+        .expect(200);
+    expect((await send()).body).toEqual({ received: true });
+    expect((await send()).body).toEqual({ received: true, duplicate: true });
+
+    const billing = await http().get("/api/v1/billing").set(as(owner)).expect(200);
+    expect(billing.body).toMatchObject({ plan: "pro", status: "active", seatLimit: 5 });
+  });
+
   it("provisions an invited email into the inviting workspace", async () => {
     const invitee = profile("invitee", "gmail.com");
     const res = await http()
@@ -161,8 +209,6 @@ describe.skipIf(!enabled)("Accounts, invitations and billing (e2e)", () => {
   });
 
   it("does not accept an invitation for an unverified email", async () => {
-    // Free has 2 seats and both are taken, so make room on Pro first.
-    await db.prisma.organization.update({ where: { id: ownerOrg }, data: { plan: "pro" } });
     const unverified = profile("unverified", "gmail.com", false);
     await http()
       .post("/api/v1/workspace/invitations")
@@ -172,15 +218,6 @@ describe.skipIf(!enabled)("Accounts, invitations and billing (e2e)", () => {
     const result = await provisioning.provision(unverified);
     expect(result.organizationId).not.toBe(ownerOrg);
     expect(result.createdWorkspace).toBe(true);
-    await db.prisma.organization.update({ where: { id: ownerOrg }, data: { plan: "free" } });
-  });
-
-  it("refuses invitations beyond the plan's seats", async () => {
-    await http()
-      .post("/api/v1/workspace/invitations")
-      .set(as(owner))
-      .send({ email: `extra.${run}@example.com` })
-      .expect(402);
   });
 
   it("enforces roles", async () => {
@@ -235,76 +272,63 @@ describe.skipIf(!enabled)("Accounts, invitations and billing (e2e)", () => {
     expect(res.body).toMatchObject({ domain, autoJoin: true, role: "member" });
   });
 
-  it("skips domain auto-join when the plan has no free seat", async () => {
+  it("auto-joins a new colleague by email domain", async () => {
+    // Owner, admin and one pending invitation hold 3 of Pro's 5 seats.
     const colleague = profile("colleague", domain);
     const result = await provisioning.provision(colleague);
+    expect(result.joined).toEqual([{ organizationId: ownerOrg, via: "domain" }]);
+  });
+
+  it("switches plans in place and only for admins", async () => {
+    const colleague = profile("colleague", domain);
+    await http()
+      .post("/api/v1/billing/checkout")
+      .set(as(colleague))
+      .send({ plan: "starter" })
+      .expect(403);
+    await http()
+      .post("/api/v1/billing/checkout")
+      .set(as(owner))
+      .send({ plan: "scale" })
+      .expect(400);
+    const res = await http()
+      .post("/api/v1/billing/checkout")
+      .set(as(owner))
+      .send({ plan: "starter" })
+      .expect(200);
+    expect(res.body.url).toMatch(/\/settings\/billing\?changed=starter$/);
+    const org = await db.prisma.organization.findUniqueOrThrow({ where: { id: ownerOrg } });
+    expect(org.plan).toBe("starter");
+  });
+
+  it("skips domain auto-join when the plan has no free seat", async () => {
+    // Starter has 2 seats and 4 are taken.
+    const late = profile("late", domain);
+    const result = await provisioning.provision(late);
     expect(result.joined).toEqual([]);
     expect(result.organizationId).not.toBe(ownerOrg);
   });
 
-  it("moves the workspace to Team from a signed Stripe webhook", async () => {
-    await http()
-      .post("/api/v1/billing/webhook")
-      .set("stripe-signature", "t=1,v1=bad")
-      .set("content-type", "application/json")
-      .send("{}")
-      .expect(400);
-
-    stripe.put(`sub_team_${run}`, "active", PRICE_TEAM, ownerOrg, 2);
-    const { payload, header } = signedEvent("customer.subscription.created", {
-      id: `sub_team_${run}`,
-    });
-    const send = () =>
-      http()
-        .post("/api/v1/billing/webhook")
-        .set("stripe-signature", header)
-        .set("content-type", "application/json")
-        .send(payload)
-        .expect(200);
-    expect((await send()).body).toEqual({ received: true });
-    expect((await send()).body).toEqual({ received: true, duplicate: true });
-
+  it("maps a sales-created Scale subscription to Scale", async () => {
+    await webhook("customer.subscription.updated", "active", PRICE_SCALE);
     const billing = await http().get("/api/v1/billing").set(as(owner)).expect(200);
-    expect(billing.body).toMatchObject({ plan: "team", status: "active", seatLimit: null });
-  });
-
-  it("auto-joins a new colleague by email domain on Team and bills the seat", async () => {
-    const colleague = profile("colleague2", domain);
-    const result = await provisioning.provision(colleague);
-    expect(result.joined).toEqual([{ organizationId: ownerOrg, via: "domain" }]);
-    await new Promise((r) => setTimeout(r, 200)); // seat sync runs after sign-in
-    const org = await db.prisma.organization.findUniqueOrThrow({ where: { id: ownerOrg } });
-    expect(org.seatQuantity).toBe(3);
+    expect(billing.body).toMatchObject({ plan: "scale", seatLimit: null });
+    await http().post("/api/v1/billing/checkout").set(as(owner)).send({ plan: "pro" }).expect(400);
   });
 
   it("drops back to Free when the subscription is canceled", async () => {
-    stripe.put(`sub_team_${run}`, "canceled", PRICE_TEAM, ownerOrg, 3);
-    const { payload, header } = signedEvent("customer.subscription.deleted", {
-      id: `sub_team_${run}`,
-    });
-    await http()
-      .post("/api/v1/billing/webhook")
-      .set("stripe-signature", header)
-      .set("content-type", "application/json")
-      .send(payload)
-      .expect(200);
+    await webhook("customer.subscription.deleted", "canceled", PRICE_SCALE);
     const org = await db.prisma.organization.findUniqueOrThrow({ where: { id: ownerOrg } });
     expect(org.plan).toBe("free");
   });
 
-  it("starts Checkout for admins only", async () => {
+  it("starts Checkout when there is no live subscription", async () => {
     const res = await http()
       .post("/api/v1/billing/checkout")
       .set(as(owner))
       .send({ plan: "pro" })
       .expect(200);
     expect(res.body.url).toMatch(/^https:\/\/checkout\.stripe\.test/);
-    const colleague = profile("colleague2", domain);
-    await http()
-      .post("/api/v1/billing/checkout")
-      .set(as(colleague))
-      .send({ plan: "pro" })
-      .expect(403);
   });
 
   it("refuses cross-origin writes that carry the session cookie", async () => {

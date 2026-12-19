@@ -1,6 +1,6 @@
 import type {
   MemberRoleKey,
-  PaidPlanKey,
+  SelfServePlanKey,
   PlanDefinition,
   PlanKey,
   PlayArea,
@@ -181,7 +181,7 @@ export const api = {
   removeDomain: (id: string) => request(`/v1/workspace/domains/${id}`, json("DELETE")),
   plans: () => request<{ enabled: boolean; plans: PlanDefinition[] }>("/v1/billing/plans"),
   billing: () => request<Billing>("/v1/billing"),
-  checkout: (plan: PaidPlanKey) =>
+  checkout: (plan: SelfServePlanKey) =>
     request<{ url: string }>("/v1/billing/checkout", json("POST", { plan })),
   billingPortal: () => request<{ url: string }>("/v1/billing/portal", json("POST")),
 

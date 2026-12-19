@@ -11,14 +11,14 @@ import {
 } from "@nestjs/common";
 import type { Request } from "express";
 import { z } from "zod";
-import { PAID_PLAN_KEYS, PLAN_KEYS, PLANS, type PaidPlanKey } from "@frontrunner/shared";
+import { PLAN_KEYS, PLANS, SELF_SERVE_PLAN_KEYS, type SelfServePlanKey } from "@frontrunner/shared";
 import { Auth, MinRole } from "../auth/auth.decorators";
 import { AuthGuard } from "../auth/auth.guard";
 import type { AuthContext } from "../auth/auth.types";
 import { ZodValidationPipe } from "../common/zod-validation.pipe";
 import { BillingService } from "./billing.service";
 
-const checkoutSchema = z.object({ plan: z.enum(PAID_PLAN_KEYS) });
+const checkoutSchema = z.object({ plan: z.enum(SELF_SERVE_PLAN_KEYS) });
 
 @Controller("v1/billing")
 export class BillingController {
@@ -42,7 +42,7 @@ export class BillingController {
   @MinRole("admin")
   checkout(
     @Auth() auth: AuthContext,
-    @Body(new ZodValidationPipe(checkoutSchema)) body: { plan: PaidPlanKey },
+    @Body(new ZodValidationPipe(checkoutSchema)) body: { plan: SelfServePlanKey },
   ) {
     return this.billing.checkout(auth.organization, auth.user, body.plan);
   }

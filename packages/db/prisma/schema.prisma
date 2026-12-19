@@ -13,8 +13,9 @@ datasource db {
 
 enum Plan {
   free
+  starter
   pro
-  team
+  scale
 
   @@map("plan")
 }

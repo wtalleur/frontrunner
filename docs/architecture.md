@@ -53,8 +53,8 @@ Temporal is down.
 
 **Accounts and billing** live in the API too: WorkOS AuthKit signs people in (email or
 Google), workspaces are the tenants with owner, admin and member roles, invitations and
-email-domain auto-join provision people into the right workspace, and Stripe bills the Pro and
-Team plans. See [accounts-and-billing.md](accounts-and-billing.md).
+email-domain auto-join provision people into the right workspace, and Stripe bills the Starter,
+Pro and Scale plans. See [accounts-and-billing.md](accounts-and-billing.md).
 
 **apps/web** is a Vite React app with React Router and TanStack Query. The Explorer runs template
 plays and draws households and storm footprints with `@vis.gl/react-google-maps`.

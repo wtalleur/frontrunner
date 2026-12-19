@@ -39,12 +39,14 @@ export const envSchema = z.object({
   /** Defaults to `${APP_URL}/api/v1/auth/callback`. Must be listed in the WorkOS dashboard. */
   WORKOS_REDIRECT_URI: z.preprocess(emptyToUndefined, z.string().url().optional()),
 
-  // Stripe. Billing is off (routes return 503) until the key and both prices are set.
+  // Stripe. Billing is off (routes return 503) until the key and the Starter and Pro prices are set.
   STRIPE_SECRET_KEY: optionalString,
   STRIPE_WEBHOOK_SECRET: optionalString,
-  /** Price IDs (price_...): Pro is a flat monthly price, Team a per-seat monthly price. */
+  /** Monthly Price IDs (price_...) for the self-serve plans. */
+  STRIPE_PRICE_STARTER: optionalString,
   STRIPE_PRICE_PRO: optionalString,
-  STRIPE_PRICE_TEAM: optionalString,
+  /** Scale is sold by a person; subscriptions on this price (or prices) map to Scale. Comma-separated. */
+  STRIPE_PRICE_SCALE: optionalString,
 });
 
 export type Env = z.infer<typeof envSchema>;

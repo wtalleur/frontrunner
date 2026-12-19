@@ -1,8 +1,11 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useSearchParams } from "react-router-dom";
-import { PLAN_KEYS, PLANS, isPaidPlan, type PlanKey } from "@frontrunner/shared";
+import { PLAN_KEYS, PLANS, isSelfServePlan, type PlanKey } from "@frontrunner/shared";
 import { api, loginUrl } from "../lib/api";
 import { useCan, useMe } from "../lib/session";
+
+/** Scale is sold by a person. */
+const SALES_EMAIL = import.meta.env.VITE_SALES_EMAIL || "sales@getfrontrunner.ai";
 
 /** Plan cards for the public pricing page and the billing settings page. */
 export function PlanCards({ current }: { current?: PlanKey }) {
@@ -25,8 +28,8 @@ export function PlanCards({ current }: { current?: PlanKey }) {
               <h2>{plan.name}</h2>
               <p className="muted">{plan.tagline}</p>
               <p className="price">
-                ${plan.priceMonthlyUsd}
-                <span className="muted">{plan.perSeat ? " per seat / month" : " / month"}</span>
+                {plan.priceFrom && <span className="muted">from </span>}${plan.priceMonthlyUsd}
+                <span className="muted"> / month</span>
               </p>
               <ul>
                 {plan.features.map((f) => (
@@ -35,6 +38,13 @@ export function PlanCards({ current }: { current?: PlanKey }) {
               </ul>
               {isCurrent ? (
                 <span className="chip">Current plan</span>
+              ) : !plan.selfServe ? (
+                <a
+                  className="button"
+                  href={`mailto:${SALES_EMAIL}?subject=${encodeURIComponent("Frontrunner Scale")}`}
+                >
+                  Talk to sales
+                </a>
               ) : !me.data ? (
                 <a
                   className="button primary"
@@ -42,7 +52,7 @@ export function PlanCards({ current }: { current?: PlanKey }) {
                 >
                   {key === "free" ? "Start free" : `Start with ${plan.name}`}
                 </a>
-              ) : isPaidPlan(key) && canBuy ? (
+              ) : isSelfServePlan(key) && canBuy && current !== "scale" ? (
                 <button
                   type="button"
                   className="button primary"
@@ -94,8 +104,8 @@ export function BillingSettings() {
             You're on <strong>{PLANS[b.plan].name}</strong>
             {b.status && b.status !== "active" ? ` (${b.status.replace("_", " ")})` : ""}.{" "}
             {b.seatLimit === null
-              ? `${b.seatsUsed} seats in use.`
-              : `${b.seatsUsed} of ${b.seatLimit} seats in use.`}
+              ? `${b.seatsUsed} ${b.seatsUsed === 1 ? "seat" : "seats"} in use.`
+              : `${b.seatsUsed} of ${b.seatLimit} ${b.seatLimit === 1 ? "seat" : "seats"} in use.`}
           </p>
           {b.currentPeriodEnd && (
             <p className="muted">

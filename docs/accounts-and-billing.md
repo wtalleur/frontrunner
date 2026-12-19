@@ -8,7 +8,7 @@ the app. Three pieces make that work.
 - **Workspaces** (`organizations`) are the tenants. People join through `memberships` with a
   role, through `invitations`, or automatically through a claimed email domain
   (`organization_domains`).
-- **Stripe** bills the Pro and Team plans. Stripe is the source of truth for subscriptions; a
+- **Stripe** bills the Starter, Pro and Scale plans. Stripe is the source of truth for subscriptions; a
   webhook copies their state onto the workspace.
 
 ## Sign-in flow
@@ -77,25 +77,32 @@ seat.
 
 ## Plans
 
-Defined once in `packages/shared/src/billing.ts` (prices shown in the app, limits enforced by
-the API):
+From the business plan: price on areas (ZIPs) and credits, so one model fits a solar installer,
+a lawn crew and an insurance agent. One credit unlocks one household's contacts. Defined once in
+`packages/shared/src/billing.ts`, which the pricing page and the API both read.
 
-| Plan | Price            | Seats     | Rows per play | Saved plays | Unlocks / month |
-| ---- | ---------------- | --------- | ------------- | ----------- | --------------- |
-| Free | $0               | 2         | 25            | 1           | 10              |
-| Pro  | $99 / month      | 3         | 500           | 25          | 250             |
-| Team | $79 / seat/month | Unlimited | 2,000         | Unlimited   | 250 per seat    |
+| Plan    | Price          | ZIPs   | Credits / mo | Seats  | Rows per play | Plays               | Includes                                        |
+| ------- | -------------- | ------ | ------------ | ------ | ------------- | ------------------- | ----------------------------------------------- |
+| Free    | $0             | 1      | 10           | 1      | 25            | Templates only      | Explorer, alerts 48 hours late                  |
+| Starter | $99 / month    | 5      | 300          | 2      | 250           | Templates           | Real-time alerts, CSV and CRM export, DNC lists |
+| Pro     | $299 / month   | 25     | 1,200        | 5      | 1,000         | Custom play builder | Outreach automation, premium signals, scoring   |
+| Scale   | from $799 / mo | Custom | Custom       | Custom | 5,000         | Custom + API        | Territory locks, custom sources, rep support    |
 
-These numbers are placeholders to tune. Enforced today: seats (invitations and domain
-auto-join) and rows per play. Saved plays and monthly unlocks are defined for the features that
-will use them.
+The business plan doesn't set seats for Free and Starter or rows per play above Free; the values
+above are placeholders to tune. Extra credits (about $0.25 each) and annual plans aren't sold in
+the app yet.
+
+Enforced today: seats (invitations and domain auto-join) and rows per play. ZIPs, credits,
+custom plays and alert delay are defined for the features that will use them.
 
 ## Stripe setup
 
-1. In Stripe, create a Product for Pro with a recurring monthly flat Price, and one for Team
-   with a recurring monthly **per-unit** Price (one unit per seat).
-2. Set `STRIPE_SECRET_KEY`, `STRIPE_PRICE_PRO`, `STRIPE_PRICE_TEAM`.
-3. Add a webhook endpoint at `https://<host>/api/v1/billing/webhook` for
+1. In Stripe, create Products for Starter ($99) and Pro ($299), each with a recurring monthly
+   Price, and set `STRIPE_PRICE_STARTER` and `STRIPE_PRICE_PRO`.
+2. Scale is sold by a person. Create its Price (or one per deal), list the IDs in
+   `STRIPE_PRICE_SCALE` (comma-separated), and create the subscription in the Stripe dashboard
+   with metadata `organizationId=<workspace id>`. The webhook moves the workspace to Scale.
+3. Set `STRIPE_SECRET_KEY`. Add a webhook endpoint at `https://<host>/api/v1/billing/webhook` for
    `checkout.session.completed` and `customer.subscription.created|updated|deleted|paused|resumed`,
    and set `STRIPE_WEBHOOK_SECRET`. Locally:
    `stripe listen --forward-to localhost:3000/api/v1/billing/webhook`.
@@ -104,14 +111,12 @@ will use them.
 
 How it behaves:
 
-- **Upgrade** with no subscription goes to Stripe Checkout. With a live one, the price is swapped
-  in place with proration.
+- **Upgrade** to Starter or Pro with no subscription goes to Stripe Checkout. With a live one,
+  the price is swapped in place with proration. Scale workspaces change plans through their rep.
 - **Webhook** events are verified against the raw body, handled once (`stripe_events`), and the
   subscription is re-read from Stripe so out-of-order events still leave the latest state.
 - `active`, `trialing` and `past_due` keep the paid plan; anything else drops the workspace to
   Free. Members are kept on a downgrade; new invitations wait for a free seat.
-- **Team seats** follow the member count: joining, auto-joining or removing a member updates
-  the subscription quantity (prorated).
 
 ## WorkOS setup
 

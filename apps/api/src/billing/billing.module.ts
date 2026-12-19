@@ -3,7 +3,7 @@ import { BillingController } from "./billing.controller";
 import { BillingService } from "./billing.service";
 import { stripeProvider } from "./stripe.provider";
 
-/** Global so sign-in and member changes can keep Team seat counts in step with Stripe. */
+/** Global so any module can read billing state. */
 @Global()
 @Module({
   controllers: [BillingController],

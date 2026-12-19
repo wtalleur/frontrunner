@@ -7,7 +7,13 @@ import {
 } from "@nestjs/common";
 import type Stripe from "stripe";
 import type { DbHandle, Organization, User } from "@frontrunner/db";
-import { isEntitledStatus, PLANS, type PaidPlanKey, type PlanKey } from "@frontrunner/shared";
+import {
+  isEntitledStatus,
+  PLANS,
+  type PaidPlanKey,
+  type PlanKey,
+  type SelfServePlanKey,
+} from "@frontrunner/shared";
 import { ENV } from "../config/config.module";
 import type { Env } from "../config/env";
 import { DB_HANDLE } from "../database/database.module";
@@ -37,7 +43,8 @@ export interface BillingSummary {
 /**
  * Stripe is the source of truth for subscriptions. We start Checkout and the customer portal,
  * and the webhook copies the subscription's state onto the workspace. Plans map to Stripe
- * Prices through STRIPE_PRICE_PRO and STRIPE_PRICE_TEAM.
+ * Prices through STRIPE_PRICE_STARTER, STRIPE_PRICE_PRO and STRIPE_PRICE_SCALE. Scale is sold
+ * by a person, who creates the subscription in Stripe with `organizationId` in its metadata.
  */
 @Injectable()
 export class BillingService {
@@ -50,7 +57,7 @@ export class BillingService {
   ) {}
 
   get enabled(): boolean {
-    return Boolean(this.stripe && this.env.STRIPE_PRICE_PRO && this.env.STRIPE_PRICE_TEAM);
+    return Boolean(this.stripe && this.env.STRIPE_PRICE_STARTER && this.env.STRIPE_PRICE_PRO);
   }
 
   private requireStripe(): Stripe {
@@ -60,16 +67,18 @@ export class BillingService {
     return this.stripe;
   }
 
-  priceFor(plan: PaidPlanKey): string {
-    const price = plan === "pro" ? this.env.STRIPE_PRICE_PRO : this.env.STRIPE_PRICE_TEAM;
+  priceFor(plan: SelfServePlanKey): string {
+    const price = plan === "pro" ? this.env.STRIPE_PRICE_PRO : this.env.STRIPE_PRICE_STARTER;
     if (!price) throw new ServiceUnavailableException("Billing is not configured.");
     return price;
   }
 
   planForPrice(priceId: string | undefined): PaidPlanKey | null {
     if (!priceId) return null;
+    if (priceId === this.env.STRIPE_PRICE_STARTER) return "starter";
     if (priceId === this.env.STRIPE_PRICE_PRO) return "pro";
-    if (priceId === this.env.STRIPE_PRICE_TEAM) return "team";
+    const scale = (this.env.STRIPE_PRICE_SCALE ?? "").split(",").map((p) => p.trim());
+    if (scale.includes(priceId)) return "scale";
     return null;
   }
 
@@ -103,18 +112,15 @@ export class BillingService {
    * Upgrade or switch plans. Without a live subscription this returns a Checkout URL; with one,
    * it swaps the price in place (prorated) and returns the billing page.
    */
-  async checkout(org: Organization, user: User, plan: PaidPlanKey): Promise<{ url: string }> {
+  async checkout(org: Organization, user: User, plan: SelfServePlanKey): Promise<{ url: string }> {
     const stripe = this.requireStripe();
     const price = this.priceFor(plan);
-    const quantity =
-      plan === "team"
-        ? Math.max(
-            1,
-            await this.handle.prisma.membership.count({ where: { organizationId: org.id } }),
-          )
-        : 1;
+    const quantity = 1;
     const billingPage = `${this.env.APP_URL}/settings/billing`;
 
+    if (org.plan === "scale") {
+      throw new BadRequestException("Scale plans are changed by your Frontrunner rep.");
+    }
     if (org.stripeSubscriptionId && isEntitledStatus(org.subscriptionStatus)) {
       const sub = await stripe.subscriptions.retrieve(org.stripeSubscriptionId);
       const item = sub.items.data[0];
@@ -245,31 +251,6 @@ export class BillingService {
         cancelAtPeriodEnd: sub.cancel_at_period_end,
       },
     });
-  }
-
-  /** Team bills per member: keep the subscription quantity equal to the member count. */
-  async syncSeats(organizationId: string) {
-    if (!this.stripe || !this.enabled) return;
-    const org = await this.handle.prisma.organization.findUnique({ where: { id: organizationId } });
-    if (
-      !org?.stripeSubscriptionId ||
-      org.plan !== "team" ||
-      !isEntitledStatus(org.subscriptionStatus)
-    ) {
-      return;
-    }
-    const members = await this.handle.prisma.membership.count({ where: { organizationId } });
-    const quantity = Math.max(1, members);
-    if (org.seatQuantity === quantity) return;
-
-    const sub = await this.stripe.subscriptions.retrieve(org.stripeSubscriptionId);
-    const item = sub.items.data[0];
-    if (!item) return;
-    const updated = await this.stripe.subscriptions.update(sub.id, {
-      items: [{ id: item.id, quantity }],
-      proration_behavior: "create_prorations",
-    });
-    await this.applySubscription(updated, org.id);
   }
 
   private async ensureCustomer(org: Organization, user: User): Promise<string> {

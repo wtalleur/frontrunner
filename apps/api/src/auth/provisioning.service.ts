@@ -9,7 +9,6 @@ import {
   normalizeEmail,
   slugify,
 } from "@frontrunner/shared";
-import { BillingService } from "../billing/billing.service";
 import { DB_HANDLE } from "../database/database.module";
 
 /** What we know about a person from WorkOS after they sign in. */
@@ -40,20 +39,10 @@ export interface ProvisionResult {
 export class ProvisioningService {
   private readonly logger = new Logger(ProvisioningService.name);
 
-  constructor(
-    @Inject(DB_HANDLE) private readonly handle: DbHandle,
-    private readonly billing: BillingService,
-  ) {}
+  constructor(@Inject(DB_HANDLE) private readonly handle: DbHandle) {}
 
   async provision(profile: IdentityProfile): Promise<ProvisionResult> {
-    const result = await this.handle.prisma.$transaction((tx) => this.provisionTx(tx, profile));
-    // Team plans bill per seat, so tell Stripe about new members. Never block sign-in on it.
-    for (const { organizationId } of result.joined) {
-      this.billing.syncSeats(organizationId).catch((err: unknown) => {
-        this.logger.error(`Seat sync failed for ${organizationId}: ${String(err)}`);
-      });
-    }
-    return result;
+    return this.handle.prisma.$transaction((tx) => this.provisionTx(tx, profile));
   }
 
   /** For a signed-in user who has left every workspace. */

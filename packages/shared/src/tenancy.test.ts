@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { hasSeatCapacity, isEntitledStatus, isPaidPlan } from "./billing";
+import { hasSeatCapacity, isEntitledStatus, isSelfServePlan, PLANS } from "./billing";
 import {
   canInviteAs,
   DOMAIN_PATTERN,
@@ -82,17 +82,30 @@ describe("email domains", () => {
 });
 
 describe("plans", () => {
-  it("caps seats on Free and Pro but not Team", () => {
-    expect(hasSeatCapacity("free", 1)).toBe(true);
-    expect(hasSeatCapacity("free", 2)).toBe(false);
-    expect(hasSeatCapacity("team", 500)).toBe(true);
+  it("caps seats on Free, Starter and Pro but not Scale", () => {
+    expect(hasSeatCapacity("free", 0)).toBe(true);
+    expect(hasSeatCapacity("free", 1)).toBe(false);
+    expect(hasSeatCapacity("pro", 4)).toBe(true);
+    expect(hasSeatCapacity("pro", 5)).toBe(false);
+    expect(hasSeatCapacity("scale", 500)).toBe(true);
+  });
+
+  it("grows areas and credits with each plan", () => {
+    expect([PLANS.free, PLANS.starter, PLANS.pro].map((p) => p.limits.zips)).toEqual([1, 5, 25]);
+    expect(PLANS.pro.limits.monthlyCredits).toBe(1200);
+    expect(PLANS.scale.limits.zips).toBeNull();
+  });
+
+  it("sells Starter and Pro in the app and Scale through sales", () => {
+    expect(isSelfServePlan("starter")).toBe(true);
+    expect(isSelfServePlan("pro")).toBe(true);
+    expect(isSelfServePlan("scale")).toBe(false);
+    expect(isSelfServePlan("free")).toBe(false);
   });
 
   it("keeps paid features on while a card is retried", () => {
     expect(isEntitledStatus("past_due")).toBe(true);
     expect(isEntitledStatus("canceled")).toBe(false);
     expect(isEntitledStatus(null)).toBe(false);
-    expect(isPaidPlan("team")).toBe(true);
-    expect(isPaidPlan("free")).toBe(false);
   });
 });

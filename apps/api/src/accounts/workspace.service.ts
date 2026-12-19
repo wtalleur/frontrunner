@@ -25,7 +25,6 @@ import {
 } from "@frontrunner/shared";
 import type { AuthContext } from "../auth/auth.types";
 import { WORKOS, type WorkosConfig } from "../auth/workos.provider";
-import { BillingService } from "../billing/billing.service";
 import { ENV } from "../config/config.module";
 import type { Env } from "../config/env";
 import { DB_HANDLE } from "../database/database.module";
@@ -35,10 +34,7 @@ const INVITE_DAYS = 7;
 /** 402: the plan has no free seat. The web app shows an upgrade prompt. */
 export class SeatLimitException extends HttpException {
   constructor() {
-    super(
-      "Your plan has no free seats. Upgrade to Team to add more people.",
-      HttpStatus.PAYMENT_REQUIRED,
-    );
+    super("Your plan has no free seats. Upgrade to add more people.", HttpStatus.PAYMENT_REQUIRED);
   }
 }
 
@@ -51,7 +47,6 @@ export class WorkspaceService {
     @Inject(ENV) private readonly env: Env,
     @Inject(DB_HANDLE) private readonly handle: DbHandle,
     @Inject(WORKOS) private readonly workos: WorkosConfig | null,
-    private readonly billing: BillingService,
   ) {}
 
   private get prisma() {
@@ -147,7 +142,6 @@ export class WorkspaceService {
       if (error) throw new ForbiddenException(error);
       await tx.membership.delete({ where: { organizationId_userId: { organizationId, userId } } });
     });
-    this.syncSeatsLater(organizationId);
     return { removed: userId };
   }
 
@@ -322,11 +316,5 @@ export class WorkspaceService {
     });
     if (!count) throw new NotFoundException("Domain not found.");
     return { removed: id };
-  }
-
-  private syncSeatsLater(organizationId: string) {
-    this.billing.syncSeats(organizationId).catch((err: unknown) => {
-      this.logger.error(`Seat sync failed for ${organizationId}: ${String(err)}`);
-    });
   }
 }

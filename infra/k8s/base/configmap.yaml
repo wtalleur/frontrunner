@@ -13,6 +13,8 @@ data:
   ANTHROPIC_MODEL: claude-opus-5-5
   ANTHROPIC_EFFORT: medium
   NWS_USER_AGENT: "Frontrunner (ops@getfrontrunner.ai)"
-  # Stripe Price IDs (price_...) for the Pro and Team plans. Billing stays off while empty.
+  # Stripe Price IDs (price_...) for Starter, Pro and Scale (comma-separated). Billing stays
+  # off until Starter and Pro are set.
+  STRIPE_PRICE_STARTER: ""
   STRIPE_PRICE_PRO: ""
-  STRIPE_PRICE_TEAM: ""
+  STRIPE_PRICE_SCALE: ""
