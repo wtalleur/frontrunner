@@ -22,6 +22,26 @@ describe("play definitions", () => {
     expect(parsed.success).toBe(false);
   });
 
+  it("rejects values that don't match the field's kind", () => {
+    const area = { type: "zips", zips: ["85001"] };
+    for (const fit of [
+      { field: "hasSolar", op: "gte", value: 1 },
+      { field: "hasSolar", op: "eq", value: 1 },
+      { field: "yearBuilt", op: "eq", value: true },
+    ]) {
+      expect(playDefinitionSchema.safeParse({ trade: "solar", area, fit: [fit] }).success).toBe(
+        false,
+      );
+    }
+    expect(
+      playDefinitionSchema.safeParse({
+        trade: "solar",
+        area,
+        fit: [{ field: "hasSolar", op: "eq", value: false }],
+      }).success,
+    ).toBe(true);
+  });
+
   it("rejects a play with no signals", () => {
     const parsed = playDefinitionSchema.safeParse({
       trade: "solar",

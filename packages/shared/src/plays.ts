@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { PARCEL_FIELD_KEYS } from "./parcel-fields";
+import { PARCEL_FIELD_KEYS, PARCEL_FIELDS } from "./parcel-fields";
 import { EVENT_SIGNAL_KEYS } from "./signals";
 import { TRADE_KEYS } from "./trades";
 
@@ -37,7 +37,23 @@ const numberOps = z.discriminatedUnion("op", [
   }),
 ]);
 
-export const fitFilterSchema = numberOps;
+/**
+ * Boolean fields only take `eq` with true or false, and number fields only take numbers, so a
+ * mismatched filter is a 400 here instead of a SQL cast error at query time.
+ */
+export const fitFilterSchema = numberOps.superRefine((f, ctx) => {
+  const isBoolField = PARCEL_FIELDS[f.field].kind === "boolean";
+  const isBoolValue = typeof f.value === "boolean";
+  if (isBoolField !== isBoolValue || (isBoolField && f.op !== "eq")) {
+    ctx.addIssue({
+      code: "custom",
+      path: ["value"],
+      message: isBoolField
+        ? `${f.field} is yes/no: use op "eq" with true or false`
+        : `${f.field} is a number: use a numeric value`,
+    });
+  }
+});
 export type FitFilter = z.infer<typeof fitFilterSchema>;
 
 export const eventFilterSchema = z.object({
