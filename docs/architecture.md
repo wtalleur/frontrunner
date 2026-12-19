@@ -65,6 +65,7 @@ plays and draws households and storm footprints with `@vis.gl/react-google-maps`
 `ANTHROPIC_MODEL` and `ANTHROPIC_EFFORT`) through the official `@anthropic-ai/sdk`. The system
 prompt is fixed and enforces the compliance rules (cite only given facts, no fear tactics, no
 protected traits). Server-side refusal fallbacks are enabled; a declined request returns 422.
+The route needs a signed-in user, since every call is a paid model request.
 
 ## What comes next (from the 90-day plan)
 
