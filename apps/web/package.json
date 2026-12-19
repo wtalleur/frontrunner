@@ -1,0 +1,33 @@
+{
+  "name": "@frontrunner/web",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Frontrunner web app: marketing site and Signal Explorer (React + Vite).",
+  "scripts": {
+    "build": "tsc -b && vite build",
+    "dev": "vite",
+    "preview": "vite preview",
+    "typecheck": "tsc -b --noEmit",
+    "lint": "eslint src",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@frontrunner/shared": "workspace:*",
+    "@tanstack/react-query": "^5.108.9",
+    "@vis.gl/react-google-maps": "^1.10.2",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "react-router-dom": "^7.18.8"
+  },
+  "devDependencies": {
+    "@testing-library/react": "^16.3.0",
+    "@types/google.maps": "^3.67.1",
+    "@types/react": "^19.2.0",
+    "@types/react-dom": "^19.2.0",
+    "@vitejs/plugin-react": "^6.3.1",
+    "jsdom": "^27.0.0",
+    "vite": "^8.4.4",
+    "vitest": "^5.1.2"
+  }
+}

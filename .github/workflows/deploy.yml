@@ -1,0 +1,93 @@
+name: Deploy
+
+# Builds images, pushes them to Artifact Registry, runs database migrations and rolls out
+# to GKE. Main deploys to staging; production is a manual run. Nothing runs until the
+# repository variables below are set (see docs/deployment.md):
+#   GCP_PROJECT_ID, GCP_REGION, GCP_WORKLOAD_IDENTITY_PROVIDER, GCP_DEPLOYER_SERVICE_ACCOUNT
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: Environment to deploy
+        type: choice
+        options: [staging, production]
+        default: staging
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: deploy-${{ github.event.inputs.environment || 'staging' }}
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: vars.GCP_PROJECT_ID != ''
+    runs-on: ubuntu-latest
+    environment: ${{ github.event.inputs.environment || 'staging' }}
+    env:
+      ENVIRONMENT: ${{ github.event.inputs.environment || 'staging' }}
+      PROJECT_ID: ${{ vars.GCP_PROJECT_ID }}
+      REGION: ${{ vars.GCP_REGION || 'us-central1' }}
+      TAG: ${{ github.sha }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: google-github-actions/auth@v3
+        with:
+          workload_identity_provider: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ vars.GCP_DEPLOYER_SERVICE_ACCOUNT }}
+
+      - name: Log in to Artifact Registry
+        run: gcloud auth configure-docker "$REGION-docker.pkg.dev" --quiet
+
+      - uses: docker/setup-buildx-action@v4
+
+      - name: Build and push images
+        run: |
+          REGISTRY="$REGION-docker.pkg.dev/$PROJECT_ID/frontrunner"
+          echo "REGISTRY=$REGISTRY" >> "$GITHUB_ENV"
+          for target in api worker web; do
+            docker buildx build . --target "$target" --push \
+              --build-arg VITE_GOOGLE_MAPS_API_KEY="${{ vars.VITE_GOOGLE_MAPS_API_KEY }}" \
+              --build-arg VITE_GOOGLE_MAPS_MAP_ID="${{ vars.VITE_GOOGLE_MAPS_MAP_ID }}" \
+              --cache-from "type=gha,scope=$target" --cache-to "type=gha,mode=max,scope=$target" \
+              -t "$REGISTRY/$target:$TAG"
+          done
+
+      - uses: google-github-actions/get-gke-credentials@v3
+        with:
+          cluster_name: frontrunner
+          location: ${{ env.REGION }}
+
+      - name: Prepare namespace and secrets
+        working-directory: infra/k8s/overlays/${{ env.ENVIRONMENT }}
+        run: |
+          kubectl kustomize . | sed "s/PROJECT_ID/$PROJECT_ID/g" \
+            | kubectl apply -l frontrunner.ai/bootstrap=true -f -
+          kubectl wait -n "frontrunner-$ENVIRONMENT" --for=condition=Ready --timeout=2m \
+            externalsecret/frontrunner-secrets
+
+      - name: Run database migrations
+        run: |
+          NS="frontrunner-$ENVIRONMENT"
+          JOB="migrate-${TAG:0:12}"
+          sed -e "s|NAME|$JOB|" -e "s|IMAGE|$REGISTRY/api:$TAG|" infra/k8s/jobs/migrate.yaml \
+            | kubectl apply -n "$NS" -f -
+          kubectl wait -n "$NS" --for=condition=complete --timeout=5m "job/$JOB" || {
+            kubectl logs -n "$NS" "job/$JOB"; exit 1; }
+
+      - name: Roll out
+        working-directory: infra/k8s/overlays/${{ env.ENVIRONMENT }}
+        run: |
+          for app in api worker web; do
+            kustomize edit set image "frontrunner-$app=$REGISTRY/$app:$TAG"
+          done
+          kubectl kustomize . | sed "s/PROJECT_ID/$PROJECT_ID/g" | kubectl apply -f -
+          NS="frontrunner-$ENVIRONMENT"
+          for app in api worker web; do
+            kubectl rollout status -n "$NS" "deployment/$app" --timeout=5m
+          done

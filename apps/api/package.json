@@ -1,0 +1,41 @@
+{
+  "name": "@frontrunner/api",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Frontrunner HTTP API (NestJS).",
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "nest build",
+    "dev": "nest start --watch",
+    "start": "node dist/main.js",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "lint": "eslint src test",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.23.0",
+    "@frontrunner/db": "workspace:*",
+    "@frontrunner/shared": "workspace:*",
+    "@nestjs/common": "^12.7.3",
+    "@nestjs/core": "^12.7.3",
+    "@nestjs/platform-express": "^12.7.3",
+    "@temporalio/client": "^1.28.0",
+    "helmet": "^8.1.0",
+    "ioredis": "^6.2.0",
+    "reflect-metadata": "^0.2.2",
+    "rxjs": "^7.8.2",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@nestjs/cli": "^12.0.15",
+    "@nestjs/testing": "^12.7.3",
+    "@swc/core": "^1.13.0",
+    "@types/express": "^5.0.0",
+    "@types/supertest": "^6.0.3",
+    "supertest": "^7.1.4",
+    "unplugin-swc": "^1.5.5",
+    "vitest": "^5.1.2"
+  }
+}

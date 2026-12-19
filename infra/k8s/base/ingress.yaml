@@ -1,0 +1,40 @@
+# GKE external Application Load Balancer. The web app and the API share one host, so the
+# browser calls /api on the same origin (no CORS). Hosts and the static IP name are set
+# per environment in the overlays.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: frontrunner
+  annotations:
+    kubernetes.io/ingress.class: gce
+    kubernetes.io/ingress.global-static-ip-name: frontrunner-ip
+    networking.gke.io/managed-certificates: frontrunner-cert
+    networking.gke.io/v1beta1.FrontendConfig: frontrunner
+spec:
+  rules:
+    - host: HOST
+      http:
+        paths:
+          - path: /api
+            pathType: Prefix
+            backend:
+              service: { name: api, port: { name: http } }
+          - path: /
+            pathType: Prefix
+            backend:
+              service: { name: web, port: { name: http } }
+---
+apiVersion: networking.gke.io/v1
+kind: ManagedCertificate
+metadata:
+  name: frontrunner-cert
+spec:
+  domains: [HOST]
+---
+apiVersion: networking.gke.io/v1beta1
+kind: FrontendConfig
+metadata:
+  name: frontrunner
+spec:
+  redirectToHttps:
+    enabled: true

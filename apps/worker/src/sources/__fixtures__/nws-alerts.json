@@ -1,0 +1,90 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "id": "https://api.weather.gov/alerts/urn:oid:2.49.0.1.840.0.aaa",
+      "type": "Feature",
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [-96.0, 35.9],
+            [-95.7, 35.9],
+            [-95.7, 36.2],
+            [-96.0, 36.2],
+            [-96.0, 35.9]
+          ]
+        ]
+      },
+      "properties": {
+        "id": "urn:oid:2.49.0.1.840.0.aaa",
+        "event": "Severe Thunderstorm Warning",
+        "headline": "Severe Thunderstorm Warning issued May 8 at 4:12PM CDT by NWS Tulsa OK",
+        "severity": "Severe",
+        "sent": "2026-05-08T16:12:00-05:00",
+        "onset": "2026-05-08T16:12:00-05:00",
+        "expires": "2026-05-08T17:00:00-05:00",
+        "ends": "2026-05-08T17:00:00-05:00",
+        "areaDesc": "Tulsa, OK",
+        "parameters": { "maxHailSize": ["1.75"], "maxWindGust": ["70 MPH"] }
+      }
+    },
+    {
+      "id": "https://api.weather.gov/alerts/urn:oid:2.49.0.1.840.0.bbb",
+      "type": "Feature",
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [-96.1, 36.0],
+            [-95.9, 36.0],
+            [-95.9, 36.1],
+            [-96.1, 36.1],
+            [-96.1, 36.0]
+          ]
+        ]
+      },
+      "properties": {
+        "id": "urn:oid:2.49.0.1.840.0.bbb",
+        "event": "Tornado Warning",
+        "severity": "Extreme",
+        "sent": "2026-05-08T16:30:00-05:00",
+        "expires": "2026-05-08T17:15:00-05:00",
+        "parameters": { "tornadoDetection": ["OBSERVED"] }
+      }
+    },
+    {
+      "id": "https://api.weather.gov/alerts/urn:oid:2.49.0.1.840.0.ccc",
+      "type": "Feature",
+      "geometry": null,
+      "properties": {
+        "id": "urn:oid:2.49.0.1.840.0.ccc",
+        "event": "Hard Freeze Warning",
+        "severity": "Moderate",
+        "sent": "2026-01-10T03:00:00-06:00"
+      }
+    },
+    {
+      "id": "https://api.weather.gov/alerts/urn:oid:2.49.0.1.840.0.ddd",
+      "type": "Feature",
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [-96.1, 36.0],
+            [-95.9, 36.0],
+            [-95.9, 36.1],
+            [-96.1, 36.1],
+            [-96.1, 36.0]
+          ]
+        ]
+      },
+      "properties": {
+        "id": "urn:oid:2.49.0.1.840.0.ddd",
+        "event": "Special Weather Statement",
+        "severity": "Minor",
+        "sent": "2026-05-08T15:00:00-05:00"
+      }
+    }
+  ]
+}
