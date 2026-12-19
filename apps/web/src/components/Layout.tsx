@@ -34,6 +34,7 @@ export function Layout() {
           <nav id="site-nav">
             <div className="nav-links">
               <NavLink to="/explorer">Signal Explorer</NavLink>
+              <NavLink to="/bids">Open bids</NavLink>
               <NavLink to="/sources">Data sources</NavLink>
               <NavLink to="/pricing">Pricing</NavLink>
             </div>
@@ -58,6 +59,7 @@ export function Layout() {
           <div className="footer-col">
             <h4>Product</h4>
             <Link to="/explorer">Signal Explorer</Link>
+            <Link to="/bids">Open bids</Link>
             <Link to="/sources">Data sources</Link>
             <Link to="/pricing">Pricing</Link>
           </div>
@@ -76,8 +78,8 @@ export function Layout() {
           </div>
         </div>
         <p className="footer-legal">
-          Frontrunner AI · getfrontrunner.ai · Public data from NOAA, NWS and USGS; not endorsed by
-          them.
+          Frontrunner AI · getfrontrunner.ai · Public data from NOAA, NWS, USGS, NIFC and USAC; not
+          endorsed by them.
         </p>
       </footer>
     </div>

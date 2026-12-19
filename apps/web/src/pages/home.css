@@ -1125,3 +1125,9 @@
 .window-title {
   flex: none;
 }
+
+.bids-for {
+  margin: 0 0 18px;
+  color: var(--muted);
+  line-height: 1.6;
+}

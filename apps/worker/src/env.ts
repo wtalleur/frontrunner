@@ -10,6 +10,8 @@ const schema = z.object({
   TEMPORAL_TASK_QUEUE: z.string().default("frontrunner-main"),
   TEMPORAL_API_KEY: z.preprocess(emptyToUndefined, z.string().optional()),
   NWS_USER_AGENT: z.string().default("Frontrunner (ops@getfrontrunner.ai)"),
+  /** Optional Socrata app token (USAC and city open-data portals); without one requests are throttled. */
+  SOCRATA_APP_TOKEN: z.preprocess(emptyToUndefined, z.string().optional()),
   /** Register Temporal schedules for every implemented source at startup. */
   ENSURE_SCHEDULES: z
     .enum(["true", "false"])

@@ -710,3 +710,45 @@ main {
     border-bottom: 1px solid var(--line);
   }
 }
+
+/* Open bids */
+.bid-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: end;
+  margin: 8px 0 4px;
+}
+.bid-filters label {
+  display: grid;
+  gap: 4px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.bid-filters label.grow {
+  flex: 1 1 220px;
+}
+.bid-filters select,
+.bid-filters input {
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+  font: inherit;
+  font-weight: 400;
+}
+.households.bids td:first-child {
+  font-weight: 600;
+}
+.households.bids td:first-child .muted {
+  font-weight: 400;
+}
+.households.bids a {
+  color: var(--brand-bright);
+}
+@media (max-width: 760px) {
+  .households.bids {
+    display: block;
+    overflow-x: auto;
+  }
+}

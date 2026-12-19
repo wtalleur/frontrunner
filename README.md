@@ -11,7 +11,7 @@ how to reach them. Product site: [getfrontrunner.ai](https://getfrontrunner.ai).
 | ------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
 | `apps/api`          | NestJS HTTP API: Signal Explorer plays, signal catalog and map layers, AI outreach openers (Anthropic), geocoding (Google Maps), health probes |
 | `apps/worker`       | Temporal worker: durable, scheduled ingestion of data sources into the property graph                                                          |
-| `apps/web`          | React + Vite app: marketing page, Signal Explorer map, data source status                                                                      |
+| `apps/web`          | React + Vite app: marketing page, Signal Explorer map, open bids, data source status                                                           |
 | `packages/shared`   | Domain model used everywhere: trades, signal catalog, play definitions and templates, scoring, outreach compliance rules                       |
 | `packages/db`       | Postgres + PostGIS schema (Prisma ORM), migrations and a local seed                                                                            |
 | `infra/docker`      | Local Postgres/PostGIS, Redis and Temporal via Docker Compose, plus the web nginx config                                                       |
@@ -21,7 +21,8 @@ how to reach them. Product site: [getfrontrunner.ai](https://getfrontrunner.ai).
 
 Read [docs/architecture.md](docs/architecture.md) for how the pieces fit together,
 [docs/deployment.md](docs/deployment.md) to stand up Google Cloud and DNS, and
-[docs/compliance.md](docs/compliance.md) for the guardrails built into the product and
+[docs/compliance.md](docs/compliance.md) for the guardrails built into the product,
+[docs/business-plan.md](docs/business-plan.md) for the plan and what is built so far, and
 [docs/accounts-and-billing.md](docs/accounts-and-billing.md) for sign-in, workspaces and plans.
 
 ## Run it locally
@@ -39,7 +40,10 @@ pnpm dev                      # API :3000, web :5173, worker polling Temporal
 
 Open http://localhost:5173/explorer, pick a play and run it over the seeded ZIP codes
 (Tulsa `74012, 74133, 74137` or Phoenix `85044, 85048, 85254`). The worker registers Temporal
-schedules that pull NWS alerts every 5 minutes and USGS earthquakes every 10. To run a sync now:
+schedules that pull NWS alerts every 5 minutes, USGS earthquakes every 10, SPC storm reports
+every 15, NIFC wildfire perimeters hourly, E-Rate bid requests every 6 hours, and Austin and
+Chicago permits and Chicago business licenses daily. Open bids are
+at http://localhost:5173/bids once that sync has run. To run a sync now:
 
 ```bash
 curl -X POST localhost:3000/api/v1/admin/sources/nws_alerts/sync -H "authorization: Bearer $ADMIN_TOKEN"
@@ -70,6 +74,7 @@ pnpm db:migration:new  # new migration after editing packages/db/prisma/schema.p
 | `GET /api/v1/signals/catalog`                | Event signals, fit fields and sources                        |
 | `GET /api/v1/signals/sources`                | Live sync status per source                                  |
 | `GET /api/v1/signals/events?bbox=w,s,e,n`    | Event footprints as GeoJSON for the map                      |
+| `GET /api/v1/bids?state=&serviceType=&q=`    | Open bid requests (E-Rate Form 470); contacts when signed in |
 | `POST /api/v1/outreach/opener`               | AI-written opener that cites the signals that fired          |
 | `GET /api/v1/geo/geocode?q=`                 | Address or ZIP lookup (Google Geocoding, cached 30 days)     |
 | `POST /api/v1/admin/sources/:key/sync`       | Start a source sync now (admin token)                        |

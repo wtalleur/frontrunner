@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { PARCEL_FIELD_KEYS, PARCEL_FIELDS } from "./parcel-fields";
-import { EVENT_SIGNAL_KEYS } from "./signals";
+import { PROPERTY_EVENT_SIGNAL_KEYS } from "./signals";
 import { TRADE_KEYS } from "./trades";
 
 const zipCode = z.string().regex(/^\d{5}$/, "Expected a 5-digit ZIP code");
@@ -68,7 +68,8 @@ export const fitFilterSchema = numberOps.superRefine((f, ctx) => {
 export type FitFilter = z.infer<typeof fitFilterSchema>;
 
 export const eventFilterSchema = z.object({
-  signal: z.enum(EVENT_SIGNAL_KEYS),
+  /** Only signals with a footprint: an open bid names an organization, not a household. */
+  signal: z.enum(PROPERTY_EVENT_SIGNAL_KEYS),
   withinDays: z.number().int().min(1).max(365),
   minSeverity: z.number().min(0).max(1).default(0),
   /** Relative importance in the score. */

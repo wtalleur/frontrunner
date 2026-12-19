@@ -1,4 +1,5 @@
 import type {
+  BidRequestList,
   MemberRoleKey,
   SelfServePlanKey,
   PlanDefinition,
@@ -192,6 +193,11 @@ export const api = {
       body: JSON.stringify({ area }),
     }),
   sources: () => request<SourceStatus[]>("/v1/signals/sources"),
+  bids: (filters: { state?: string; serviceType?: string; q?: string }) => {
+    const params = new URLSearchParams();
+    for (const [k, v] of Object.entries(filters)) if (v) params.set(k, v);
+    return request<BidRequestList>(`/v1/bids?${params}`);
+  },
   events: (bbox: [number, number, number, number], sinceHours = 168) =>
     request<EventFeatureCollection>(
       `/v1/signals/events?bbox=${bbox.join(",")}&sinceHours=${sinceHours}`,

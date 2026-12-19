@@ -1,8 +1,10 @@
 import { afterAll, describe, expect, it } from "vitest";
 import { createDb, ensureSignalSources } from "@frontrunner/db";
 import nwsFixture from "../sources/__fixtures__/nws-alerts.json";
+import usacFixture from "../sources/__fixtures__/usac-form-470.json";
 import usgsFixture from "../sources/__fixtures__/usgs-quakes.json";
 import { parseNwsAlerts, type NwsFeature } from "../sources/nws-alerts";
+import { parseForm470Rows, type UsacForm470Row } from "../sources/usac-erate-form-470";
 import { parseUsgsFeed, type UsgsFeature } from "../sources/usgs-earthquakes";
 import { upsertEvents } from "./index";
 
@@ -39,5 +41,20 @@ describe.skipIf(!url)("upsertEvents (Postgres)", () => {
     // M4.6 radius is about 15km, so roughly 715 km² of footprint.
     expect(rows[0]!.km2).toBeGreaterThan(600);
     expect(rows[0]!.km2).toBeLessThan(800);
+  });
+
+  it("stores a bid request with a state and ZIP and no footprint", async () => {
+    const { prisma: db } = handle!;
+    await ensureSignalSources(db);
+    const { events } = parseForm470Rows(
+      usacFixture as UsacForm470Row[],
+      new Date("2026-12-18T12:00:00Z"),
+    );
+    await upsertEvents(db, events);
+    await upsertEvents(db, events);
+    const rows = await db.$queryRaw<{ state: string; zip: string; has_shape: boolean }[]>`
+      SELECT state, zip, footprint IS NOT NULL AS has_shape FROM signal_events
+      WHERE source_key = 'usac_erate_form_470' AND source_record_id = '270000001'`;
+    expect(rows).toEqual([{ state: "AR", zip: "72114", has_shape: false }]);
   });
 });

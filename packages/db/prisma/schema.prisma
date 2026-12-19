@@ -245,6 +245,8 @@ model SourceSyncRun {
 
 /// Event signals with their footprint. Storm alerts are polygons, quakes are buffered
 /// points, permits and sales are the parcel's point. Matching is a spatial join.
+/// Signals about an organization (an open bid request) have no footprint: they carry the
+/// buyer's `state` and `zip` instead and are listed, not joined to parcels.
 model SignalEvent {
   id             String                                  @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   sourceKey      String                                  @map("source_key")
@@ -253,7 +255,10 @@ model SignalEvent {
   family         SignalFamily                            @default(event)
   severity       Float                                   @db.Real
   headline       String?
-  footprint      Unsupported("geometry(Geometry, 4326)")
+  footprint      Unsupported("geometry(Geometry, 4326)")?
+  /// Two-letter state and ZIP of the subject, when the source gives an address and no shape.
+  state          String?
+  zip            String?
   parcelId       String?                                 @map("parcel_id") @db.Uuid
   occurredAt     DateTime                                @map("occurred_at") @db.Timestamptz
   expiresAt      DateTime?                               @map("expires_at") @db.Timestamptz
@@ -267,6 +272,7 @@ model SignalEvent {
   @@unique([sourceKey, sourceRecordId, signal], map: "signal_events_source_record_signal_uq")
   @@index([footprint], map: "signal_events_footprint_gix", type: Gist)
   @@index([signal, occurredAt], map: "signal_events_signal_occurred_idx")
+  @@index([signal, state, expiresAt], map: "signal_events_signal_state_expires_idx")
   @@map("signal_events")
 }
 

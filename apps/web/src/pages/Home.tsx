@@ -20,12 +20,14 @@ const PACK_LABEL: Record<string, string> = {
   storm: "Storm pack",
   solar: "Solar pack",
   outdoor: "Outdoor pack",
+  bids: "Public bids",
 };
 
 const SOURCE_KIND: Record<string, string> = {
   realtime_feed: "Real-time feed",
   bulk_dataset: "Bulk dataset",
   local_portal: "Local records",
+  public_filing: "Public filings",
   paid: "Licensed",
 };
 
@@ -67,7 +69,7 @@ const FAQ = [
   },
   {
     q: "Where does the data come from?",
-    a: "Public and licensed sources: National Weather Service alerts and the USGS earthquake feed sync every few minutes today, with parcel records, city permits and county sales being added. The data sources page shows what is live and when each last synced.",
+    a: "Public and licensed sources. Live today: National Weather Service alerts, Storm Prediction Center storm reports, wildfire perimeters, the USGS earthquake feed, building permits and new business licenses from the first cities, and E-Rate bid requests from schools and libraries. Parcel records, more cities and county sales are being added. The data sources page shows what is live and when each last synced.",
   },
   {
     q: "What is a credit?",
@@ -79,7 +81,11 @@ const FAQ = [
   },
   {
     q: "Which trades is it built for?",
-    a: "Any business that sells to households. Roofing, restoration, solar and outdoor services have ready-made plays today, and the Pro plan lets you build your own.",
+    a: "Any business that sells to households. Roofing, restoration, solar and outdoor services have ready-made plays today, and the Pro plan lets you build your own. IT, networking and telecom sellers get the open bids list instead: schools and libraries that have published a request.",
+  },
+  {
+    q: "What are open bids?",
+    a: "Requests that a buyer has published and is legally taking bids on. The first source is the FCC's E-Rate program: every school and library that wants funded internet service, Wi-Fi or network gear posts a Form 470 and waits at least 28 days before choosing a vendor. Frontrunner lists the ones still open, with what they want, the deadline and the filing itself.",
   },
 ];
 
@@ -94,6 +100,7 @@ export function Home() {
       <Compare />
       <Plays play={play} active={active} onPick={setActive} />
       <Signals />
+      <OpenBids />
       <Trades />
       <Guardrails />
       <PricingTeaser />
@@ -481,13 +488,54 @@ function Signals() {
   );
 }
 
+function OpenBids() {
+  return (
+    <section className="section section-tint" id="open-bids">
+      <Reveal className="section-head">
+        <p className="kicker">Open bids</p>
+        <h2>
+          Some buyers don't need finding. <span>They have already asked.</span>
+        </h2>
+        <p>
+          Schools and libraries must post a public request before they buy internet service, Wi-Fi
+          or network gear with federal E-Rate funding, then wait at least 28 days before picking a
+          vendor. Frontrunner reads every request and lists the ones still open.
+        </p>
+      </Reveal>
+      <Reveal className="compare">
+        <div className="compare-card good">
+          <h3>What each request shows</h3>
+          <ul className="check-list">
+            <li>Who is buying: the district or library, its size and its state</li>
+            <li>What they want, line by line, down to quantities and preferred makes</li>
+            <li>The date their bid window closes</li>
+            <li>The filing and the RFP, on the publisher's own site</li>
+            <li>The named contact on the request, with a free account</li>
+          </ul>
+        </div>
+        <div className="compare-card">
+          <h3>Who it's for</h3>
+          <p className="bids-for">
+            Internet providers, network integrators, cabling and low-voltage contractors, and
+            managed Wi-Fi sellers. Filter by state and by what you sell, and work the requests that
+            close soonest first.
+          </p>
+          <Link className="button primary" to="/bids">
+            See open bids <Arrow />
+          </Link>
+        </div>
+      </Reveal>
+    </section>
+  );
+}
+
 function Trades() {
   return (
     <section className="section" id="trades">
       <Reveal className="section-head">
         <p className="kicker">Who it's for</p>
         <h2>
-          Built for businesses that sell to households. <span>One model, every trade.</span>
+          Built for local sellers. <span>One model, every trade.</span>
         </h2>
       </Reveal>
       <Reveal className="trade-grid">

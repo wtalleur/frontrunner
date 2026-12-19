@@ -10,6 +10,7 @@ import "./styles.css";
 
 // The marketing page loads fast; the map-heavy app pages load on demand.
 const Explorer = lazy(() => import("./pages/Explorer").then((m) => ({ default: m.Explorer })));
+const Bids = lazy(() => import("./pages/Bids").then((m) => ({ default: m.Bids })));
 const Sources = lazy(() => import("./pages/Sources").then((m) => ({ default: m.Sources })));
 const Pricing = lazy(() => import("./pages/Billing").then((m) => ({ default: m.Pricing })));
 const BillingSettings = lazy(() =>
@@ -27,6 +28,7 @@ const router = createBrowserRouter([
     children: [
       { path: "/", element: <Home /> },
       { path: "/explorer", element: <Explorer /> },
+      { path: "/bids", element: <Bids /> },
       { path: "/sources", element: <Sources /> },
       { path: "/pricing", element: <Pricing /> },
       { path: "/login", element: <Login /> },

@@ -8,3 +8,4 @@ export * from "./compliance";
 export * from "./workflows";
 export * from "./billing";
 export * from "./tenancy";
+export * from "./bids";

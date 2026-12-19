@@ -1,0 +1,62 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "type": "Feature",
+      "id": 1,
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [-112.3, 34.5],
+            [-112.2, 34.5],
+            [-112.2, 34.6],
+            [-112.3, 34.6],
+            [-112.3, 34.5]
+          ]
+        ]
+      },
+      "properties": {
+        "poly_IncidentName": "Example Ridge",
+        "poly_GISAcres": 2412.6,
+        "poly_DateCurrent": 1797436094280,
+        "attr_UniqueFireIdentifier": "2026-AZPNF-000123",
+        "attr_PercentContained": 35,
+        "attr_FireDiscoveryDateTime": 1797300000000,
+        "attr_POOCounty": "Yavapai",
+        "attr_POOState": "US-AZ"
+      }
+    },
+    {
+      "type": "Feature",
+      "id": 2,
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [-112.3, 34.5],
+            [-112.29, 34.5],
+            [-112.29, 34.51],
+            [-112.3, 34.5]
+          ]
+        ]
+      },
+      "properties": {
+        "poly_IncidentName": "Tiny",
+        "poly_GISAcres": 2,
+        "attr_UniqueFireIdentifier": "2026-AZPNF-000124",
+        "attr_FireDiscoveryDateTime": 1797300000000
+      }
+    },
+    {
+      "type": "Feature",
+      "id": 3,
+      "geometry": null,
+      "properties": {
+        "poly_IncidentName": "No Shape",
+        "poly_GISAcres": 500,
+        "attr_UniqueFireIdentifier": "x"
+      }
+    }
+  ]
+}

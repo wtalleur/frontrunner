@@ -12,10 +12,11 @@ export function Sources() {
     <section className="page page-wide">
       <header className="page-head">
         <p className="kicker">Data sources</p>
-        <h1>Every signal joins to a parcel.</h1>
+        <h1>Every signal shows its source.</h1>
         <p className="lede">
-          Live sources sync on a schedule. This page shows what is connected today and when each
-          last ran.
+          Property signals join to a parcel; bid requests name the organization that is buying. Live
+          sources sync on a schedule. This page shows what is connected today and when each last
+          ran.
         </p>
       </header>
       {sources.isError && <p className="error">{sources.error.message}</p>}
@@ -36,7 +37,7 @@ export function Sources() {
                 {s.name}
                 <div className="muted">{s.attribution}</div>
               </td>
-              <td>{s.kind.replace("_", " ")}</td>
+              <td>{s.kind.replaceAll("_", " ")}</td>
               <td>
                 {!s.implemented ? (
                   <span className="chip">Planned</span>

@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { EVENT_SIGNAL_KEYS, OUTREACH_CHANNELS, TRADE_KEYS } from "@frontrunner/shared";
+import { OUTREACH_CHANNELS, PROPERTY_EVENT_SIGNAL_KEYS, TRADE_KEYS } from "@frontrunner/shared";
 
 export const openerRequestSchema = z.object({
   trade: z.enum(TRADE_KEYS),
@@ -10,7 +10,7 @@ export const openerRequestSchema = z.object({
   reasons: z
     .array(
       z.object({
-        signal: z.enum(EVENT_SIGNAL_KEYS),
+        signal: z.enum(PROPERTY_EVENT_SIGNAL_KEYS),
         daysAgo: z.number().min(0).max(365),
         severity: z.number().min(0).max(1),
         detail: z.string().max(200).optional(),

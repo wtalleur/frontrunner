@@ -7,6 +7,7 @@ import type { NormalizedEvent, SourceAdapter } from "../sources/types";
 const BATCH_SIZE = 200;
 
 function footprintSql(e: NormalizedEvent): Prisma.Sql {
+  if (e.footprint.kind === "none") return Prisma.sql`NULL::geometry`;
   return e.footprint.kind === "geojson"
     ? Prisma.sql`ST_Multi(ST_MakeValid(ST_SetSRID(ST_GeomFromGeoJSON(${JSON.stringify(e.footprint.geometry)}), 4326)))`
     : Prisma.sql`ST_Buffer(ST_SetSRID(ST_MakePoint(${e.footprint.lng}, ${e.footprint.lat}), 4326)::geography, ${e.footprint.radiusMeters})::geometry`;
@@ -27,16 +28,19 @@ export async function upsertEvents(
       (e) => Prisma.sql`(${e.sourceKey}, ${e.sourceRecordId}, ${e.signal}, 'event'::signal_family,
         ${e.severity}, ${e.headline}, ${footprintSql(e)}, ${e.occurredAt.toISOString()}::timestamptz,
         ${e.expiresAt?.toISOString() ?? null}::timestamptz, ${JSON.stringify(e.payload)}::jsonb,
-        ${e.sourceUrl}, now())`,
+        ${e.sourceUrl}, now(), ${e.state ?? null}, ${e.zip ?? null})`,
     );
     upserted += await db.$executeRaw`
       INSERT INTO signal_events (source_key, source_record_id, signal, family, severity, headline,
-        footprint, occurred_at, expires_at, payload, source_url, fetched_at)
+        footprint, occurred_at, expires_at, payload, source_url, fetched_at, state, zip)
       VALUES ${Prisma.join(values)}
       ON CONFLICT (source_key, source_record_id, signal) DO UPDATE SET
         severity = EXCLUDED.severity,
         headline = EXCLUDED.headline,
         footprint = EXCLUDED.footprint,
+        state = EXCLUDED.state,
+        zip = EXCLUDED.zip,
+        occurred_at = EXCLUDED.occurred_at,
         expires_at = EXCLUDED.expires_at,
         payload = EXCLUDED.payload,
         source_url = EXCLUDED.source_url,
