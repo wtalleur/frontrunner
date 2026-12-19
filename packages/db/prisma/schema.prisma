@@ -67,6 +67,7 @@ model Organization {
   invitations          Invitation[]
   domains              OrganizationDomain[]
   plays                Play[]
+  removals             MembershipRemoval[]
 
   @@map("organizations")
 }
@@ -86,6 +87,7 @@ model User {
   updatedAt          DateTime     @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
   memberships        Membership[]
   invitationsSent    Invitation[] @relation("InvitedBy")
+  removals           MembershipRemoval[]
 
   @@map("users")
 }
@@ -102,6 +104,19 @@ model Membership {
   @@id([organizationId, userId])
   @@index([userId], map: "memberships_user_idx")
   @@map("memberships")
+}
+
+/// Someone who left or was removed from a workspace. Domain auto-join skips them, so a removed
+/// colleague can't walk back in at their next sign-in; a new invitation clears the row.
+model MembershipRemoval {
+  organizationId String       @map("organization_id") @db.Uuid
+  userId         String       @map("user_id") @db.Uuid
+  removedAt      DateTime     @default(now()) @map("removed_at") @db.Timestamptz
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  user           User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([organizationId, userId])
+  @@map("membership_removals")
 }
 
 /// An invitation to join a workspace, matched to the invitee by verified email at sign-in.

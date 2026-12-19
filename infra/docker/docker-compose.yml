@@ -1,6 +1,7 @@
 # Local dependencies for development: Postgres + PostGIS, Redis and a Temporal dev server.
 #   pnpm infra:up      start everything
 #   pnpm infra:down    stop (data is kept in named volumes)
+# Ports bind to localhost only: these dev passwords must never face the network.
 name: frontrunner
 
 services:
@@ -10,7 +11,7 @@ services:
       POSTGRES_USER: frontrunner
       POSTGRES_PASSWORD: frontrunner
       POSTGRES_DB: frontrunner
-    ports: ["5432:5432"]
+    ports: ["127.0.0.1:5432:5432"]
     volumes: [pgdata:/var/lib/postgresql/data]
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U frontrunner"]
@@ -19,7 +20,7 @@ services:
 
   redis:
     image: redis:8-alpine
-    ports: ["6379:6379"]
+    ports: ["127.0.0.1:6379:6379"]
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
       interval: 5s
@@ -29,7 +30,7 @@ services:
     # Single-binary dev server with the Web UI at http://localhost:8233
     image: temporalio/temporal:1.11.0
     command: ["server", "start-dev", "--ip", "0.0.0.0", "--db-filename", "/data/temporal.db"]
-    ports: ["7233:7233", "8233:8233"]
+    ports: ["127.0.0.1:7233:7233", "127.0.0.1:8233:8233"]
     volumes: [temporaldata:/data]
 
 volumes:

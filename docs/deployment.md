@@ -27,6 +27,9 @@ for s in temporal-address temporal-api-key anthropic-api-key google-maps-api-key
 done
 ```
 
+The admin token must be at least 32 characters (`openssl rand -base64 32`); the API refuses to
+start with a shorter one.
+
 ## 2. Cluster add-ons
 
 Install the [External Secrets Operator](https://external-secrets.io) once per cluster; the

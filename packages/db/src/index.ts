@@ -1,4 +1,5 @@
 export * from "./client";
+export * from "./locks";
 export * from "./sources";
 export type { GeoJsonGeometry } from "./geojson";
 export { Prisma, SyncStatus, SignalFamily, Plan, MemberRole } from "./generated/prisma/client";

@@ -17,6 +17,7 @@ import type { DbHandle } from "@frontrunner/db";
 import { ENV } from "../config/config.module";
 import type { Env } from "../config/env";
 import { DB_HANDLE } from "../database/database.module";
+import { RateLimit, RateLimitGuard } from "../common/rate-limit";
 import { ZodValidationPipe } from "../common/zod-validation.pipe";
 import { Auth } from "./auth.decorators";
 import { AuthGuard } from "./auth.guard";
@@ -57,6 +58,8 @@ export class AuthController {
 
   /** Starts sign-in or sign-up at WorkOS AuthKit (email, password, magic link, Google). */
   @Get("login")
+  @UseGuards(RateLimitGuard)
+  @RateLimit({ bucket: "auth", limit: 30, windowSeconds: 60, per: "ip" })
   login(@Query(new ZodValidationPipe(loginQuerySchema)) query: LoginQuery, @Res() res: Response) {
     const workos = this.sessions.requireWorkos();
     const state = randomBytes(24).toString("base64url");
@@ -79,6 +82,8 @@ export class AuthController {
 
   /** WorkOS redirects here with a one-time code after the user signs in. */
   @Get("callback")
+  @UseGuards(RateLimitGuard)
+  @RateLimit({ bucket: "auth", limit: 30, windowSeconds: 60, per: "ip" })
   async callback(@Req() req: Request, @Res() res: Response) {
     const workos = this.sessions.requireWorkos();
     const fail = (reason: string) => {

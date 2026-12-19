@@ -3,9 +3,12 @@ import {
   Controller,
   Get,
   HttpCode,
+  HttpException,
+  HttpStatus,
   NotFoundException,
   Param,
   Post,
+  UnauthorizedException,
   UseGuards,
 } from "@nestjs/common";
 import { z } from "zod";
@@ -21,6 +24,7 @@ import {
 import { Auth, OptionalAuth } from "../auth/auth.decorators";
 import { AuthGuard } from "../auth/auth.guard";
 import type { AuthContext } from "../auth/auth.types";
+import { RateLimit, RateLimitGuard } from "../common/rate-limit";
 import { ZodValidationPipe } from "../common/zod-validation.pipe";
 import { PlaysService } from "./plays.service";
 
@@ -33,6 +37,16 @@ function rowLimit(auth: AuthContext | undefined) {
 
 const runTemplateSchema = z.object({ area: playAreaSchema });
 
+/** 402: custom plays are a paid feature. The web app shows an upgrade prompt. */
+export class CustomPlaysNotInPlanException extends HttpException {
+  constructor() {
+    super(
+      "Custom plays are on the Pro and Scale plans. Upgrade, or run a template play.",
+      HttpStatus.PAYMENT_REQUIRED,
+    );
+  }
+}
+
 @Controller("v1/plays")
 @UseGuards(AuthGuard)
 @OptionalAuth()
@@ -44,19 +58,27 @@ export class PlaysController {
     return PLAY_TEMPLATES;
   }
 
-  /** Run a custom play definition (Signal Explorer, play builder). */
+  /** Run a custom play definition (play builder). Signed-in, on a plan with custom plays. */
   @Post("preview")
   @HttpCode(200)
+  @UseGuards(RateLimitGuard)
+  @RateLimit({ bucket: "play-preview", limit: 30, windowSeconds: 60 })
   preview(
     @Body(new ZodValidationPipe(playDefinitionSchema)) def: PlayDefinition,
     @Auth(true) auth: AuthContext | undefined,
   ) {
+    if (!auth) throw new UnauthorizedException("Sign in to build a custom play.");
+    if (!PLANS[auth.organization.plan].limits.customPlays) {
+      throw new CustomPlaysNotInPlanException();
+    }
     return this.plays.preview(def, rowLimit(auth));
   }
 
   /** Run a template play over an area the user picked. */
   @Post("templates/:slug/preview")
   @HttpCode(200)
+  @UseGuards(RateLimitGuard)
+  @RateLimit({ bucket: "play-preview", limit: 30, windowSeconds: 60 })
   previewTemplate(
     @Param("slug") slug: string,
     @Body(new ZodValidationPipe(runTemplateSchema)) body: { area: PlayArea },

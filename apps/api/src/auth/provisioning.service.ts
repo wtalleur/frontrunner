@@ -1,6 +1,6 @@
 import { ConflictException, Inject, Injectable, Logger } from "@nestjs/common";
 import { randomBytes } from "node:crypto";
-import type { DbHandle, Prisma, User } from "@frontrunner/db";
+import { lockOrganization, type DbHandle, type Prisma, type User } from "@frontrunner/db";
 import {
   emailDomain,
   hasSeatCapacity,
@@ -141,6 +141,8 @@ export class ProvisioningService {
         }
       } else {
         await tx.membership.create({ data: { ...key, role: invite.role } });
+        // An explicit invitation overrides an earlier removal.
+        await tx.membershipRemoval.deleteMany({ where: key });
         joined.push({ organizationId: invite.organizationId, via: "invitation" });
       }
       await tx.invitation.update({ where: { id: invite.id }, data: { acceptedAt: now } });
@@ -160,6 +162,12 @@ export class ProvisioningService {
 
     const key = { organizationId: claim.organizationId, userId: user.id };
     if (await tx.membership.findUnique({ where: { organizationId_userId: key } })) return null;
+    // Someone who left or was removed only comes back through a new invitation.
+    if (await tx.membershipRemoval.findUnique({ where: { organizationId_userId: key } })) {
+      return null;
+    }
+    // Same seat lock as invitations, so simultaneous sign-ins can't overfill the plan.
+    await lockOrganization(tx, claim.organizationId);
 
     const [members, pending] = await Promise.all([
       tx.membership.count({ where: { organizationId: claim.organizationId } }),

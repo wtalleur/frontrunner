@@ -58,6 +58,18 @@ describe("play definitions", () => {
     });
     expect(parsed.success).toBe(false);
   });
+
+  it("caps a bbox play area at a metro, not a continent", () => {
+    const area = (bbox: number[]) =>
+      playDefinitionSchema.safeParse({
+        trade: "roofing",
+        area: { type: "bbox", bbox },
+        fit: [{ field: "roofAgeYears", op: "gte", value: 10 }],
+      }).success;
+    expect(area([-96.2, 35.8, -95.5, 36.3])).toBe(true);
+    expect(area([-180, -90, 180, 90])).toBe(false);
+    expect(area([-100, 35, -95, 36])).toBe(false);
+  });
 });
 
 describe("canContact", () => {

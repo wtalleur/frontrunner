@@ -19,6 +19,7 @@ import { AuthGuard } from "../auth/auth.guard";
 import type { AuthContext } from "../auth/auth.types";
 import { SessionService } from "../auth/session.service";
 import { BillingService } from "../billing/billing.service";
+import { RateLimit, RateLimitGuard } from "../common/rate-limit";
 import { ZodValidationPipe } from "../common/zod-validation.pipe";
 import { WorkspaceService } from "./workspace.service";
 
@@ -47,7 +48,10 @@ export class WorkspacesController {
     private readonly sessions: SessionService,
   ) {}
 
+  /** Rate-limited: each new workspace starts with Free credits. */
   @Post()
+  @UseGuards(RateLimitGuard)
+  @RateLimit({ bucket: "workspace-create", limit: 5, windowSeconds: 3600 })
   async create(
     @Auth() auth: AuthContext,
     @Body(new ZodValidationPipe(nameSchema)) body: { name: string },
@@ -129,8 +133,11 @@ export class WorkspaceController {
     return this.workspaces.invitations(auth);
   }
 
+  /** Rate-limited: each invitation sends an email through WorkOS. */
   @Post("invitations")
   @MinRole("admin")
+  @UseGuards(RateLimitGuard)
+  @RateLimit({ bucket: "invite", limit: 30, windowSeconds: 3600 })
   invite(
     @Auth() auth: AuthContext,
     @Body(new ZodValidationPipe(inviteSchema)) body: { email: string; role: MemberRoleKey },
